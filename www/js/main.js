@@ -41,6 +41,7 @@ function processGetRawAddrman(addrman) {
   drawEntryStats(statsTable, calcEntryStats(state.tables))
   drawColorLegend(state)
   draw(false, state);
+  search(state);
 }
 
 // The JSON text of the currently loaded getrawaddrman RPC response. This is
@@ -67,6 +68,8 @@ function showLoadError(err) {
   loadError.textContent = `Could not load addrman data: ${err}`;
   loadError.classList.remove("d-none");
 }
+
+searchInput.on("input", () => search(state));
 
 function loadFromURL(url) {
   console.log("loading getrawaddrman from ", url);
