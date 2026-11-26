@@ -36,6 +36,7 @@ const CANVAS_COLORS = {
   emptySlot: "gray", // outline of empty address slots when zoomed in
   allServiceBitsSet: "red",
   notAllServiceBitsSet: "white",
+  searchMatch: "red",
 };
 
 // defines colors for frequently used services. This is set in the colorSelect
@@ -78,6 +79,9 @@ const highlightSelect = d3.select("#highlight");
 const colorSelect = d3.select("#color");
 const colorLegend = d3.select("#address-color-legend");
 const tooltip = d3.select("#tooltip");
+const searchInput = d3.select("#search");
+const searchCount = d3.select("#search-count");
+const SEARCH_RING_MAX_MATCHES = 50;
 
 function new_addrman_tables() {
   let tables = {
@@ -156,6 +160,7 @@ function setup_addrman_view(
     width: width,
     ageColorScale: null,
     stats: null,
+    searchMatches: [],
   };
   state.tree = new_addrman_tree(state);
 
@@ -230,6 +235,7 @@ function reset_addrman_data(state) {
   state.tree = new_addrman_tree(state);
   state.ageColorScale = null;
   state.stats = null;
+  state.searchMatches = [];
 }
 
 function draw_background(is_zoom, state, highlight) {
@@ -259,6 +265,22 @@ function draw_background(is_zoom, state, highlight) {
     }
   }
 
+  for (const addrInfo of state.searchMatches) {
+    let [x, y] = state.tables[addrInfo.table].positions[addrInfo.bucket * NUM_ADDR_PER_BUCKET + addrInfo.position];
+    state.contextHighlight.strokeStyle = CANVAS_COLORS.searchMatch;
+    state.contextHighlight.lineWidth = 1;
+    state.contextHighlight.strokeRect(x, y, ADDR_PIXEL_SIZE, ADDR_PIXEL_SIZE);
+    // with few matches, draw a large zoom-independent ring so they're easy to spot
+    if (state.searchMatches.length <= SEARCH_RING_MAX_MATCHES) {
+      state.contextHighlight.lineWidth = 2 / transform.k;
+      state.contextHighlight.beginPath();
+      state.contextHighlight.arc(x + ADDR_PIXEL_SIZE / 2, y + ADDR_PIXEL_SIZE / 2, 12 / transform.k, 0, 2 * Math.PI);
+      state.contextHighlight.stroke();
+      state.contextHighlight.beginPath(); // don't leave the arc for the fill() below
+    }
+  }
+  // drawn after the search matches, so that the mouse-over highlight stays
+  // visible on a matched address
   if (highlight) {
     draw_highlight(highlight, state);
   }
@@ -367,6 +389,20 @@ function escapeHTML(value) {
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#39;");
+}
+
+function search(state) {
+  let query = searchInput.node().value.trim().toLowerCase();
+  state.searchMatches = [];
+  if (query) {
+    for (const tableInfo of Object.values(state.tables)) {
+      state.searchMatches.push(...tableInfo.table
+        .filter(Boolean)
+        .filter((a) => a.address.toLowerCase().includes(query)));
+    }
+  }
+  searchCount.text(query ? `${state.searchMatches.length} matches` : "");
+  draw_background(false, state);
 }
 
 function formatTooltip(addrinfo, stats) {
