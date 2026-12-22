@@ -103,8 +103,10 @@ function processGetRawAddrman(addrman) {
   state.stats = stats;
   state.ageColorScale = d3.scaleSequential([stats.minNTime, stats.maxNTime], d3.interpolateRdYlGn);
   statsTable.html(formatStats(state.stats))
-  drawEntryStats(statsTable, calcEntryStats(state.tables))
+  let entryStats = calcEntryStats(state.tables);
+  drawEntryStats(statsTable, entryStats)
   drawAgeStats(statsTable, calcAgeStats(state.tables, state.stats.maxNTime))
+  drawServiceStats(statsTable, entryStats)
   drawSlotStats(statsTable, calcSlotStats(slotCounts.new))
   drawPortStats(statsTable, calcPortStats(state.tables))
   drawNetgroupStats(statsTable, calcNetgroupStats(state.tables))
@@ -342,17 +344,36 @@ function formatPercent(count, total) {
   return total > 0 ? (count / total * 100).toFixed(1) + "%" : "-";
 }
 
-// Appends a statistics table to the container. The first column is a name,
-// the others are numbers. The optional note is shown below the caption, and
-// the optional footer rows below the other rows, e.g. for totals. Uses d3's
-// text() as names can come from the loaded JSON.
-function addStatsTable(container, caption, header, rows, { footer = [], note = null } = {}) {
-  let alignClass = (_, i) => i > 0 ? "text-end" : null;
-  let table = container.append("table").attr("class", "table table-sm stats-table caption-top");
-  let captionElement = table.append("caption").text(caption);
+// Whether the user opened or closed a statistics group, by its title. This is
+// kept when another addrman is loaded and the statistics are drawn again.
+const statsGroupOpen = new Map();
+
+// Appends a collapsible statistics group with the title as its summary to the
+// container and returns it. The group is open if the user opened it before, or
+// by default if open is set. The optional note is shown below the summary.
+function addStatsGroup(container, title, { open = false, note = null } = {}) {
+  let group = container.append("details")
+    .attr("class", "stats-group")
+    .property("open", statsGroupOpen.has(title) ? statsGroupOpen.get(title) : open)
+    .on("toggle", (e) => statsGroupOpen.set(title, e.target.open));
+  group.append("summary").append("span").attr("class", "stats-group-title").text(title);
   if (note) {
-    captionElement.append("span").attr("class", "stats-note").text(note);
+    group.append("p").attr("class", "stats-note").text(note);
   }
+  return group;
+}
+
+// Appends a collapsible statistics group with a table to the container, and
+// returns the table. The first column is a name, the others are numbers. The
+// optional footer rows are shown below the other rows, e.g. for totals. See
+// addStatsGroup() for the other options. Uses d3's text() as names can come
+// from the loaded JSON.
+function addStatsTable(container, caption, header, rows, { footer = [], ...groupOptions } = {}) {
+  let alignClass = (_, i) => i > 0 ? "text-end" : null;
+  let group = addStatsGroup(container, caption, groupOptions);
+  let table = group.append("table")
+    .attr("class", "table table-sm stats-table")
+    .attr("aria-label", caption);
   table.append("thead").append("tr").selectAll("th").data(header).join("th")
     .attr("scope", "col").attr("class", alignClass).text((d) => d);
   for (const [section, sectionRows] of [["tbody", rows], ["tfoot", footer]]) {
@@ -364,13 +385,14 @@ function addStatsTable(container, caption, header, rows, { footer = [], note = n
   return table;
 }
 
-// Appends tables with the entry stats to the container.
+// Appends tables with the table fill level and the addresses per network.
 function drawEntryStats(container, stats) {
   addStatsTable(
     container,
     "Table fill level",
     ["table", "entries", "slots", "filled"],
     stats.tables.map((t) => [t.name, t.entries, t.slots, formatPercent(t.entries, t.slots)]),
+    { open: true },
   );
   addStatsTable(
     container,
@@ -382,8 +404,13 @@ function drawEntryStats(container, stats) {
     {
       footer: [["all", stats.addresses.new, stats.addresses.tried, stats.addresses.new + stats.addresses.tried]],
       note: "An address (and port) in several new table slots is counted once, like getaddrmaninfo does.",
+      open: true,
     },
   );
+}
+
+// Appends a table with the share of the entries with each service flag set.
+function drawServiceStats(container, stats) {
   addStatsTable(
     container,
     "Entries with service flag set",
@@ -465,16 +492,20 @@ const HISTOGRAM_MARGIN = { top: 6, right: 2, bottom: 18, left: 40 };
 // table, and an age histogram per table. The colors come from CSS, so that
 // they follow the color theme.
 function drawAgeStats(container, stats) {
-  addStatsTable(
+  let table = addStatsTable(
     container,
     "Address age",
     ["table", "median", `older than ${ADDRMAN_HORIZON_DAYS} d`],
     stats.map((t) => [t.name, formatAge(t.median), formatPercent(t.older, t.addresses)]),
-    { note: "Relative to the newest address. An address in several new table slots is counted once." },
+    {
+      note: "Relative to the newest address. An address in several new table slots is counted once.",
+      open: true,
+    },
   );
+  let group = d3.select(table.node().parentNode);
 
   for (const t of stats) {
-    let figure = container.append("figure").attr("class", "stats-histogram");
+    let figure = group.append("figure").attr("class", "stats-histogram");
     figure.append("figcaption").text(`Age histogram of the ${t.name} table`);
     let svg = figure.append("svg")
       .attr("viewBox", `0 0 ${HISTOGRAM_WIDTH} ${HISTOGRAM_HEIGHT}`)
@@ -599,9 +630,7 @@ function calcPortStats(tables) {
 function drawPortStats(container, stats) {
   let caption = "Addresses with the most ports";
   if (stats.addresses == 0) {
-    let empty = container.append("div").attr("class", "stats-empty-table");
-    empty.append("p").attr("class", "stats-caption").text(caption);
-    empty.append("p").attr("class", "stats-note").text("No address is in the addrman with more than one port.");
+    addStatsGroup(container, caption, { note: "No address is in the addrman with more than one port." });
     return;
   }
   addStatsTable(
