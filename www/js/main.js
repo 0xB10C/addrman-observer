@@ -60,19 +60,32 @@ function loadGetRawAddrmanJSON(json) {
 
 function setLoading(loading) {
   document.getElementById("loading").classList.toggle("d-none", !loading);
+  if (loading) {
+    document.getElementById("load-error").classList.add("d-none");
+  }
+}
+
+function showLoadError(err) {
+  console.error("could not load getrawaddrman:", err);
+  const loadError = document.getElementById("load-error");
+  loadError.textContent = `Could not load addrman data: ${err}`;
+  loadError.classList.remove("d-none");
 }
 
 function loadFromURL(url) {
   console.log("loading getrawaddrman from ", url);
   setLoading(true);
   fetch(url)
-    .then((res) => res.text())
+    .then((res) => {
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status} ${res.statusText}`);
+      }
+      return res.text();
+    })
     .then((json) => {
       loadGetRawAddrmanJSON(json);
     })
-    .catch((err) => {
-      throw err;
-    })
+    .catch(showLoadError)
     .finally(() => setLoading(false));
 }
 
@@ -100,11 +113,14 @@ document.getElementById('selectFiles').addEventListener('change', function(e) {
     fr.onload = function (e) {
       try {
         loadGetRawAddrmanJSON(e.target.result);
+      } catch (err) {
+        showLoadError(err);
       } finally {
         setLoading(false);
       }
     };
     fr.onerror = function () {
+      showLoadError(fr.error);
       setLoading(false);
     };
     var files = document.getElementById("selectFiles").files;
