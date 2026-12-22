@@ -194,6 +194,59 @@ body {
   }
 }
 
+/* the load section can be closed: the summary shows the title, the name of
+   the loaded addrman and a chevron */
+.load-details > summary {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  list-style: none;
+  cursor: pointer;
+}
+
+.load-details > summary::-webkit-details-marker {
+  display: none;
+}
+
+.load-details > summary::after {
+  content: "";
+  flex: none;
+  width: .4rem;
+  height: .4rem;
+  margin: 0 .25rem 0 auto;
+  border-right: 1.5px solid var(--ao-muted);
+  border-bottom: 1.5px solid var(--ao-muted);
+  transform: rotate(-45deg);
+  transition: transform .15s;
+}
+
+.load-details[open] > summary::after {
+  transform: rotate(45deg);
+}
+
+.load-details > summary:focus-visible {
+  outline: 2px solid var(--bs-primary);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+.load-details > summary .panel-title {
+  margin: 0;
+}
+
+.load-details[open] > summary {
+  margin-bottom: .75rem;
+}
+
+.loaded-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: .8125rem;
+  color: var(--ao-muted);
+}
+
 .load-controls {
   display: flex;
   flex-wrap: wrap;
@@ -212,13 +265,13 @@ body {
   display: flex;
   align-items: center;
   gap: .5rem;
-  margin-bottom: .75rem;
+  margin-top: .75rem;
   font-size: .875rem;
   color: var(--ao-muted);
 }
 
 .load-error {
-  margin-bottom: .75rem;
+  margin: .75rem 0 0;
   padding: .5rem .75rem;
   font-size: .875rem;
 }

@@ -55,25 +55,32 @@
 
   <main class="app-layout">
     <section class="panel rail-section" aria-labelledby="load-title">
-      <h2 class="panel-title" id="load-title">Load addrman data</h2>
+      <!-- closed after an addrman was loaded, see js/main.js -->
+      <details id="load-details" class="load-details" open>
+        <summary>
+          <h2 class="panel-title" id="load-title">Load addrman data</h2>
+          <span id="loaded-name" class="loaded-name"></span>
+        </summary>
+        <div class="load-controls">
+          <input id="selectFiles" class="visually-hidden" type="file" accept="application/json,.json">
+          <label class="btn btn-sm btn-primary" for="selectFiles">Choose file</label>
+          <form id="url-form" class="input-group input-group-sm load-url">
+            <input type="text" inputmode="url" class="form-control" id="url" placeholder="https://…/getrawaddrman.json"
+              aria-label="URL of a getrawaddrman JSON dump">
+            <button class="btn btn-outline-secondary" type="submit" id="load-url">Fetch</button>
+          </form>
+          <button class="btn btn-sm btn-outline-secondary" type="button" id="load-sample"
+            title="Load a mainnet sample addrman with IPv4 and IPv6 addresses">Load sample (14 MB)</button>
+          <button class="btn btn-sm btn-outline-secondary" type="button" id="download" disabled>Download JSON</button>
+        </div>
+        <p class="load-hint">You can also drop a JSON file anywhere on the page.</p>
+      </details>
+      <!-- outside of the details, so that they are visible when it's closed -->
       <div id="loading" class="load-status d-none">
         <div class="spinner-border spinner-border-sm" aria-hidden="true"></div>
         <span role="status">Loading addrman data…</span>
       </div>
       <div id="load-error" class="alert alert-danger load-error d-none" role="alert"></div>
-      <div class="load-controls">
-        <input id="selectFiles" class="visually-hidden" type="file" accept="application/json,.json">
-        <label class="btn btn-sm btn-primary" for="selectFiles">Choose file</label>
-        <form id="url-form" class="input-group input-group-sm load-url">
-          <input type="text" inputmode="url" class="form-control" id="url" placeholder="https://…/getrawaddrman.json"
-            aria-label="URL of a getrawaddrman JSON dump">
-          <button class="btn btn-outline-secondary" type="submit" id="load-url">Fetch</button>
-        </form>
-        <button class="btn btn-sm btn-outline-secondary" type="button" id="load-sample"
-          title="Load a mainnet sample addrman with IPv4 and IPv6 addresses">Load sample (14 MB)</button>
-        <button class="btn btn-sm btn-outline-secondary" type="button" id="download" disabled>Download JSON</button>
-      </div>
-      <p class="load-hint">You can also drop a JSON file anywhere on the page.</p>
     </section>
 
     <section class="panel rail-section" aria-labelledby="display-title">
