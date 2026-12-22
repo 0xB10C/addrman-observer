@@ -1,0 +1,39 @@
+{
+  "new": {
+    "0/5": {
+      "address": "1.2.3.4",
+      "mapped_as": 64496,
+      "port": 8333,
+      "network": "ipv4",
+      "services": 1033,
+      "time": 1700000000,
+      "source": "5.6.7.8",
+      "source_network": "ipv4",
+      "source_mapped_as": 64497
+    },
+    "1023/63": {
+      "address": "2001:db8::1",
+      "mapped_as": 64498,
+      "port": 8333,
+      "network": "ipv6",
+      "services": 3081,
+      "time": 1700000100,
+      "source": "2001:db8::2",
+      "source_network": "ipv6",
+      "source_mapped_as": 64498
+    }
+  },
+  "tried": {
+    "255/0": {
+      "address": "198.51.100.7",
+      "mapped_as": 64499,
+      "port": 18333,
+      "network": "ipv4",
+      "services": 1033,
+      "time": 1700000200,
+      "source": "1.2.3.4",
+      "source_network": "ipv4",
+      "source_mapped_as": 64496
+    }
+  }
+}
