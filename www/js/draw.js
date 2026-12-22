@@ -204,27 +204,17 @@ function setup_addrman_view(
     let radius = Math.max(ADDR_PIXEL_SIZE, 1.5 / pixels_per_unit(state));
     let addrinfo = state.tree.find(x - ADDR_PIXEL_SIZE / 2, y - ADDR_PIXEL_SIZE / 2, radius);
     if (addrinfo) {
-      tooltip
-        .transition()
-        .duration(10)
-        .style("top", e.pageY + 5 + "px")
-        .style("left", e.pageX + 5 + "px")
-        .style("opacity", 1)
-      tooltip.html(formatTooltip(addrinfo, state.stats));
+      show_tooltip(e, formatTooltip(addrinfo, state.stats));
       draw_background(false, state, addrinfo);
     } else {
-      tooltip.transition()
-        .duration(10)
-        .style("opacity", 0);
+      hide_tooltip();
       draw_background(false, state);
     }
   });
 
   // hide the tooltip and remove the highlight when the mouse leaves the canvas
   d3.select(canvas).on("mouseleave", () => {
-    tooltip.transition()
-      .duration(10)
-      .style("opacity", 0);
+    hide_tooltip();
     draw_background(false, state);
   });
 
@@ -491,7 +481,7 @@ function draw_highlight(addrInfo, state) {
 }
 
 function draw(is_zoom, state) {
-  tooltip.style("opacity", 0);
+  hide_tooltip();
   let context = state.context;
   context.save();
   begin_table_drawing(state, context);
@@ -523,6 +513,48 @@ function draw(is_zoom, state) {
   context.restore();
 }
 
+// Space between the mouse cursor and the tooltip, and between the tooltip and
+// the edge of the viewport (in CSS pixels).
+const TOOLTIP_OFFSET = 12;
+const TOOLTIP_MARGIN = 8;
+
+// Shows the tooltip next to the mouse cursor. If it would run off the right
+// or bottom edge of the viewport, it's shown left of or above the cursor.
+function show_tooltip(e, html) {
+  let node = tooltip.node();
+  tooltip.html(html);
+  // measure the tooltip at the top left of the page, where its width isn't
+  // limited by the edge of the page
+  node.style.left = "0px";
+  node.style.top = "0px";
+  let width = node.offsetWidth;
+  let height = node.offsetHeight;
+
+  let left = e.pageX + TOOLTIP_OFFSET;
+  if (e.clientX + TOOLTIP_OFFSET + width > window.innerWidth - TOOLTIP_MARGIN) {
+    left = e.pageX - TOOLTIP_OFFSET - width;
+  }
+  let top = e.pageY + TOOLTIP_OFFSET;
+  if (e.clientY + TOOLTIP_OFFSET + height > window.innerHeight - TOOLTIP_MARGIN) {
+    top = e.pageY - TOOLTIP_OFFSET - height;
+  }
+  // keep it on the page, even if it doesn't fit on either side
+  left = Math.max(window.scrollX + TOOLTIP_MARGIN, left);
+  top = Math.max(window.scrollY + TOOLTIP_MARGIN, top);
+
+  node.style.left = left + "px";
+  node.style.top = top + "px";
+  node.classList.add("show");
+}
+
+function hide_tooltip() {
+  let node = tooltip.node();
+  node.classList.remove("show");
+  // don't let the hidden tooltip widen the page
+  node.style.left = "0px";
+  node.style.top = "0px";
+}
+
 // Escapes a value for use in HTML. The addrman data can be loaded from an
 // arbitrary URL, so values from it must never be interpreted as HTML.
 function escapeHTML(value) {
@@ -549,23 +581,23 @@ function search(state) {
 }
 
 function formatTooltip(addrinfo, stats) {
+  let row = (label, value) => `<tr><th scope="row">${label}</th><td>${value}</td></tr>`;
   return `
     <table>
-      <tr><td class="text-muted small px-2">address</td><td>${escapeHTML(addrinfo.address)}</td></tr>
-      <tr><td class="text-muted small px-2">port</td><td>${escapeHTML(addrinfo.port)}</td></tr>
-      <tr><td class="text-muted small px-2">services</td><td>${escapeHTML(addrinfo.services)} (${services_names(addrinfo.services)})</td></tr>
-      <tr><td class="text-muted small px-2">time</td><td>${new Date(addrinfo.time*1000).toLocaleString()}</td></tr>
-      <tr><td class="text-muted small px-2">relative age*</td><td>${Math.floor((stats.maxNTime - addrinfo.time)).toDDHHMMSS()}</td></tr>
-      <tr><td class="text-muted small px-2">network</td><td>${escapeHTML(addrinfo.network)}</td></tr>
-      <tr><td class="text-muted small px-2">bucket</td><td>${addrinfo.bucket}</td></tr>
-      <tr><td class="text-muted small px-2">position</td><td>${addrinfo.position}</td></tr>
-      <tr><td class="text-muted small px-2">source</td><td>${escapeHTML(addrinfo.source)}</td></tr>
-      <tr><td class="text-muted small px-2">source network</td><td>${escapeHTML(addrinfo.source_network)}</td></tr>
-      <tr><td class="text-muted small px-2">mapped AS</td><td>${ ("mapped_as" in addrinfo) ? escapeHTML(addrinfo.mapped_as) : "-" }</td></tr>
-      <tr><td class="text-muted small px-2">mapped source AS</td><td>${ ("source_mapped_as" in addrinfo) ? escapeHTML(addrinfo.source_mapped_as) : "-"}</td></tr>
+      ${row("address", escapeHTML(addrinfo.address))}
+      ${row("port", escapeHTML(addrinfo.port))}
+      ${row("services", `${escapeHTML(addrinfo.services)} (${services_names(addrinfo.services)})`)}
+      ${row("time", new Date(addrinfo.time*1000).toLocaleString())}
+      ${row("relative age*", Math.floor((stats.maxNTime - addrinfo.time)).toDDHHMMSS())}
+      ${row("network", escapeHTML(addrinfo.network))}
+      ${row("bucket", addrinfo.bucket)}
+      ${row("position", addrinfo.position)}
+      ${row("source", escapeHTML(addrinfo.source))}
+      ${row("source network", escapeHTML(addrinfo.source_network))}
+      ${row("mapped AS", ("mapped_as" in addrinfo) ? escapeHTML(addrinfo.mapped_as) : "-")}
+      ${row("mapped source AS", ("source_mapped_as" in addrinfo) ? escapeHTML(addrinfo.source_mapped_as) : "-")}
     </table>
-    <hr class="m-1">
-    <span class="text-muted small">*age is relative to the newest address</span>`;
+    <p class="tooltip-note">*age is relative to the newest address</p>`;
 }
 
 function services_names(services) {
