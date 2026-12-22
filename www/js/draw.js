@@ -394,7 +394,6 @@ function drawColorLegend(state) {
       flagsToShow.map((e, i) =>
         SERVICE_COLORS[e[0]] = d3.schemeTableau10[i]
       )
-      console.log(flagsToShow)
 
       colorLegend.html(
         Object.keys(SERVICE_COLORS).map((services) =>
