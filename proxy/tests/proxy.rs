@@ -193,3 +193,28 @@ async fn test_static_files() {
     }
     assert!(bitcoind.requests().is_empty());
 }
+
+// A cookie file that disappears after startup, e.g. because Bitcoin Core was
+// stopped, is a 500 and doesn't take down the proxy.
+#[tokio::test(flavor = "multi_thread")]
+async fn test_cookie_file_removed() {
+    let dir = test_dir("cookie_file_removed");
+    let cookie = dir.join(".cookie");
+    std::fs::write(&cookie, "__cookie__:secret").unwrap();
+
+    let bitcoind = MockBitcoind::spawn(MockReply::Result(fixture())).await;
+    let auth = format!(r#"rpc_cookie_file = "{}""#, cookie.display());
+    let config = parse_config(&config_toml("/nonexistent", bitcoind.addr, &auth)).unwrap();
+    let routes = proxy::routes(config);
+
+    std::fs::remove_file(&cookie).unwrap();
+    let response = warp::test::request().path("/0").reply(&routes).await;
+    assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
+    assert_eq!(gunzip(response.body()), "INTERNAL_SERVER_ERROR");
+    assert!(bitcoind.requests().is_empty());
+
+    // works again once the cookie file is back
+    std::fs::write(&cookie, "__cookie__:secret").unwrap();
+    let response = warp::test::request().path("/0").reply(&routes).await;
+    assert_eq!(response.status(), StatusCode::OK);
+}
