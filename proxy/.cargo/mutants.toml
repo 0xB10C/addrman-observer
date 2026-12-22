@@ -1,0 +1,16 @@
+# Configuration for cargo-mutants: https://mutants.rs
+
+# The strict feature turns warnings into errors. Many mutants cause warnings,
+# e.g. about unused variables, and would wrongly be reported as unviable.
+cap_lints = true
+
+exclude_re = [
+    # main() only loads the configuration and starts the server. The routes
+    # are tested via the library.
+    "replace main with \\(\\)",
+    # The name length check in routes() only avoids looking up and logging
+    # overly long names. Names longer than MAX_NAME_LENGTH are rejected when
+    # parsing the configuration, so they are never found either way and the
+    # mutants are equivalent.
+    "replace > with (==|>=) in routes",
+]
