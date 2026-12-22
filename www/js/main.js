@@ -99,12 +99,13 @@ function processGetRawAddrman(addrman) {
       stats.minNTime = Math.min(stats.minNTime, entry.time)
     }
   }
-  countAddressSlots(state.tables);
+  let slotCounts = countAddressSlots(state.tables);
   state.stats = stats;
   state.ageColorScale = d3.scaleSequential([stats.minNTime, stats.maxNTime], d3.interpolateRdYlGn);
   statsTable.html(formatStats(state.stats))
   drawEntryStats(statsTable, calcEntryStats(state.tables))
   drawAgeStats(statsTable, calcAgeStats(state.tables, state.stats.maxNTime))
+  drawSlotStats(statsTable, calcSlotStats(slotCounts.new))
   drawColorLegend(state)
   draw(false, state);
   search(state);
@@ -515,10 +516,16 @@ function drawAgeStats(container, stats) {
   }
 }
 
+// Bitcoin Core's ADDRMAN_NEW_BUCKETS_PER_ADDRESS: an address can be in up to
+// this many new table slots.
+const ADDRMAN_NEW_BUCKETS_PER_ADDRESS = 8;
+
 // Counts the slots each address (and port) is in, per table, and sets it as
-// the entry's slots, e.g. for the address color.
+// the entry's slots, e.g. for the address color. Returns a map from the
+// address key to the number of slots per table.
 function countAddressSlots(tables) {
-  for (const tableInfo of Object.values(tables)) {
+  let counts = {};
+  for (const [tableName, tableInfo] of Object.entries(tables)) {
     let tableCounts = new Map();
     let entries = tableInfo.table.filter(Boolean);
     for (const entry of entries) {
@@ -528,5 +535,33 @@ function countAddressSlots(tables) {
     for (const entry of entries) {
       entry.slots = tableCounts.get(addressKey(entry));
     }
+    counts[tableName] = tableCounts;
   }
+  return counts;
+}
+
+// The number of addresses per number of new table slots they are in.
+function calcSlotStats(newSlotCounts) {
+  let addresses = new Map();
+  for (const slots of newSlotCounts.values()) {
+    addresses.set(slots, (addresses.get(slots) || 0) + 1);
+  }
+  return {
+    total: newSlotCounts.size,
+    // sorted by the number of slots
+    bySlots: Array.from(addresses).sort((a, b) => a[0] - b[0]),
+  };
+}
+
+function drawSlotStats(container, stats) {
+  addStatsTable(
+    container,
+    "New table slots per address",
+    ["slots", "addresses", "share"],
+    stats.bySlots.map(([slots, count]) => [slots, count, formatPercent(count, stats.total)]),
+    {
+      note: `An address (and port) can be in up to ${ADDRMAN_NEW_BUCKETS_PER_ADDRESS} new table slots. `
+        + "Color the addresses by their new table slots to see them.",
+    },
+  );
 }
