@@ -350,13 +350,18 @@ const statsGroupOpen = new Map();
 
 // Appends a collapsible statistics group with the title as its summary to the
 // container and returns it. The group is open if the user opened it before, or
-// by default if open is set. The optional note is shown below the summary.
-function addStatsGroup(container, title, { open = false, note = null } = {}) {
+// by default if open is set. The optional figure is shown next to the title,
+// also when the group is closed, and the optional note below the summary.
+function addStatsGroup(container, title, { open = false, figure = null, note = null } = {}) {
   let group = container.append("details")
     .attr("class", "stats-group")
     .property("open", statsGroupOpen.has(title) ? statsGroupOpen.get(title) : open)
     .on("toggle", (e) => statsGroupOpen.set(title, e.target.open));
-  group.append("summary").append("span").attr("class", "stats-group-title").text(title);
+  let summary = group.append("summary");
+  summary.append("span").attr("class", "stats-group-title").text(title);
+  if (figure) {
+    summary.append("span").attr("class", "stats-group-figure").text(figure);
+  }
   if (note) {
     group.append("p").attr("class", "stats-note").text(note);
   }
@@ -595,6 +600,7 @@ function drawSlotStats(container, stats) {
     {
       note: `An address (and port) can be in up to ${ADDRMAN_NEW_BUCKETS_PER_ADDRESS} new table slots. `
         + "Color the addresses by their new table slots to see them.",
+      figure: `${formatPercent(stats.total - (stats.bySlots.find(([slots]) => slots == 1)?.[1] || 0), stats.total)} in 2+`,
     },
   );
 }
@@ -630,7 +636,10 @@ function calcPortStats(tables) {
 function drawPortStats(container, stats) {
   let caption = "Addresses with the most ports";
   if (stats.addresses == 0) {
-    addStatsGroup(container, caption, { note: "No address is in the addrman with more than one port." });
+    addStatsGroup(container, caption, {
+      figure: "none",
+      note: "No address is in the addrman with more than one port.",
+    });
     return;
   }
   addStatsTable(
@@ -642,6 +651,7 @@ function drawPortStats(container, stats) {
       note: stats.addresses > stats.top.length
         ? `${stats.addresses} addresses are in the addrman with more than one port, the top ${stats.top.length} are shown.`
         : `${stats.addresses} addresses are in the addrman with more than one port.`,
+      figure: `${stats.addresses} IPs`,
     },
   ).classed("stats-table-addresses", true);
 }
@@ -710,20 +720,24 @@ function drawNetgroupStats(container, stats) {
   let rows = (groups) => groups.map((g) => [g.name, g.new, g.tried, g.new + g.tried]);
   addStatsTable(
     container,
-    "Netgroups with the most addresses",
+    "Top netgroups",
     ["netgroup", "new", "tried", "total"],
     rows(stats.top),
     {
       note: "Grouped like Bitcoin Core does without asmap: IPv4 by /16, IPv6 by /32 (he.net /36), "
         + "Tor and I2P by the first 4 bits, CJDNS by 12 bits. Nodes using asmap group IPv4 and IPv6 "
         + `by AS instead. ${shown(stats.groups)}`,
+      figure: `${stats.groups} groups`,
     },
   ).classed("stats-table-addresses", true);
   addStatsTable(
     container,
-    "Source netgroups with the most addresses",
+    "Top source netgroups",
     ["source netgroup", "new", "tried", "total"],
     rows(stats.topSources),
-    { note: `The netgroups of the peers the addresses were learned from. ${shown(stats.sourceGroups)}` },
+    {
+      note: `The netgroups of the peers the addresses were learned from. ${shown(stats.sourceGroups)}`,
+      figure: `${stats.sourceGroups} groups`,
+    },
   ).classed("stats-table-addresses", true);
 }
