@@ -595,16 +595,23 @@ function address_color(addrInfo, state) {
   }
 }
 
+// A legend item with a color swatch. The label is escaped, as it can come
+// from the loaded JSON.
+function legendItem(color, label, title) {
+  let titleAttr = title ? ` title="${escapeHTML(title)}"` : "";
+  return `<span class="legend-item"${titleAttr}><span class="legend-swatch" style="background:${color}"></span>${escapeHTML(label)}</span>`;
+}
+
 function drawColorLegend(state) {
   colorLegend.node().innerHTML = '';
   switch (colorSelect.node().value) {
     case "network":
       let possible_networks = Array.from(new Set(state.tables.new.table.filter(Boolean).map(a => a.network).concat(state.tables.tried.table.filter(Boolean).map(a => a.network))))
-      colorLegend.html(possible_networks.map((k) => `<span style="color:${NETWORK_COLOR[k]}">■</span> ${escapeHTML(k)}&nbsp;&nbsp;`).join("  "));
+      colorLegend.html(possible_networks.map((k) => legendItem(NETWORK_COLOR[k], k)).join(""));
       break;
     case "source_network":
       let possible_source_networks = Array.from(new Set(state.tables.new.table.filter(Boolean).map(a => a.source_network).concat(state.tables.tried.table.filter(Boolean).map(a => a.source_network))))
-      colorLegend.html(possible_source_networks.map((k) => `<span style="color:${NETWORK_COLOR[k]}">■</span> ${escapeHTML(k)}&nbsp;&nbsp;`).join("  "));
+      colorLegend.html(possible_source_networks.map((k) => legendItem(NETWORK_COLOR[k], k)).join(""));
       break;
     case "services":
       // Object with service flag counts across both tables (e.g. {1033: 630, 1036: 5, 1037: 156, ..})
@@ -624,22 +631,29 @@ function drawColorLegend(state) {
 
       colorLegend.html(
         Object.keys(SERVICE_COLORS).map((services) =>
-            `<span style="color:${SERVICE_COLORS[services]}">■</span> ${escapeHTML(services)}&nbsp;&nbsp;`
-        ).concat(`<span style="color: ${d3.schemeTableau10[9]}">■</span> other&nbsp;&nbsp;`).join("  ")
+          legendItem(SERVICE_COLORS[services], services, services_names(services))
+        ).concat(legendItem(d3.schemeTableau10[9], "other")).join("")
       );
       break;
     case "age":
       if (state.ageColorScale) {
+        let ramp_legend = document.createElement('span');
+        ramp_legend.className = "legend-ramp";
         let oldest = document.createElement('span');
         let newest = document.createElement('span');
-        oldest.textContent = "oldest ";
-        newest.textContent = " newest";
-        colorLegend.node().appendChild(oldest)
-        colorLegend.node().appendChild(ramp(state.ageColorScale.interpolator()))
-        colorLegend.node().appendChild(newest)
+        oldest.textContent = "oldest";
+        newest.textContent = "newest";
+        ramp_legend.appendChild(oldest)
+        ramp_legend.appendChild(ramp(state.ageColorScale.interpolator()))
+        ramp_legend.appendChild(newest)
+        colorLegend.node().appendChild(ramp_legend)
       }
       break;
     case "all-service-bits":
+      colorLegend.html(
+        legendItem(CANVAS_COLORS.allServiceBitsSet, "all service bits set") +
+        legendItem(CANVAS_COLORS.notAllServiceBitsSet, "other")
+      );
       break;
     default:
       alert("not implemented")
