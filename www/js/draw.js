@@ -410,6 +410,8 @@ function drawColorLegend(state) {
       // take up to 9 of most used service flags. We are limited to 9 here as
       // the color map doesn't have more colors
       let flagsToShow = sortedFlags.slice(0, Math.min(9, sortedFlags.length))
+      // don't keep the colors of a previously loaded addrman
+      SERVICE_COLORS = {};
       flagsToShow.map((e, i) =>
         SERVICE_COLORS[e[0]] = d3.schemeTableau10[i]
       )
