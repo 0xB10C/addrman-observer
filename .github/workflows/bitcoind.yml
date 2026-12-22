@@ -1,0 +1,45 @@
+name: Integration tests with Bitcoin Core (proxy)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ master ]
+  pull_request:
+    branches: [ master ]
+
+env:
+  CARGO_TERM_COLOR: always
+
+defaults:
+  run:
+    working-directory: proxy
+
+jobs:
+  bitcoind:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # oldest supported version
+          - version: "28.4"
+            sha256: "661c02443433c006a52bd3e688c1bc14a37fb95b964f40dfe7b1dc4ffcac2926"
+          # latest version
+          - version: "32.1"
+            sha256: "61545c17c3120fb7412f896d248b11993af04ec8817aad3649c55b2afb044963"
+    name: bitcoind v${{ matrix.version }}
+    steps:
+    - uses: actions/checkout@v7
+    - name: Download Bitcoin Core
+      working-directory: ${{ runner.temp }}
+      env:
+        VERSION: ${{ matrix.version }}
+        SHA256: ${{ matrix.sha256 }}
+      run: |
+        TARBALL="bitcoin-${VERSION}-x86_64-linux-gnu.tar.gz"
+        curl -sSfLO "https://bitcoincore.org/bin/bitcoin-core-${VERSION}/${TARBALL}"
+        echo "${SHA256}  ${TARBALL}" | sha256sum --check
+        tar xzf "${TARBALL}" "bitcoin-${VERSION}/bin/bitcoind"
+        echo "BITCOIND_EXE=${RUNNER_TEMP}/bitcoin-${VERSION}/bin/bitcoind" >> "$GITHUB_ENV"
+    - name: Run tests
+      run: cargo test --verbose --all-features --test bitcoind
