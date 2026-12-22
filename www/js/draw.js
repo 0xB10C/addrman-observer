@@ -27,6 +27,17 @@ const NETWORK_COLOR = {
   unknown: d3.schemeDark2[6],
 };
 
+// Colors used when drawing on the canvas, apart from the address colors. Kept
+// in one place so that they can be swapped, e.g. for a dark mode.
+const CANVAS_COLORS = {
+  bucket: "#eee", // bucket background
+  label: "black", // table titles and bucket labels
+  highlight: "black", // outline of highlighted addresses
+  emptySlot: "gray", // outline of empty address slots when zoomed in
+  allServiceBitsSet: "red",
+  notAllServiceBitsSet: "white",
+};
+
 // defines colors for frequently used services. This is set in the colorSelect
 // EventListener
 let SERVICE_COLORS = {};
@@ -232,16 +243,16 @@ function draw_background(is_zoom, state, highlight) {
   for(const [tableName, tableInfo] of Object.entries(state.tables)) {
 
     let [x, y] = tableInfo.positions[0];
-    state.contextHighlight.fillStyle = "black";
+    state.contextHighlight.fillStyle = CANVAS_COLORS.label;
     state.contextHighlight.font = "14px sans-serif";
     state.contextHighlight.fillText(`${tableName} table - ${tableInfo.buckets} buckets with ${NUM_ADDR_PER_BUCKET} address slots each`, x, y - 10);
 
     for (let bucket = 0; bucket < tableInfo.buckets; bucket++) {
       let [x, y] = tableInfo.positions[bucket * NUM_ADDR_PER_BUCKET];
-      state.contextHighlight.fillStyle = "#eee";
+      state.contextHighlight.fillStyle = CANVAS_COLORS.bucket;
       state.contextHighlight.fillRect(x - 0.5, y - 0.5, BUCKET_PIXEL_SIZE - BUCKET_PIXEL_PADDING, BUCKET_PIXEL_SIZE - BUCKET_PIXEL_PADDING);
       if (is_zoom && transform.k > 3) {
-        state.contextHighlight.fillStyle = "black";
+        state.contextHighlight.fillStyle = CANVAS_COLORS.label;
         state.contextHighlight.font = "2px sans-serif";
         state.contextHighlight.fillText("bucket " + bucket, x, y + 1.5);
       }
@@ -306,7 +317,7 @@ function draw_highlight(addrInfo, state) {
         tableInfo.positions[
           addrInfo.bucket * NUM_ADDR_PER_BUCKET + addrInfo.position
         ];
-      state.contextHighlight.strokeStyle = "black";
+      state.contextHighlight.strokeStyle = CANVAS_COLORS.highlight;
       state.contextHighlight.lineWidth = 1;
       state.contextHighlight.strokeRect(x, y, ADDR_PIXEL_SIZE, ADDR_PIXEL_SIZE);
     }
@@ -331,7 +342,7 @@ function draw(is_zoom, state) {
         let [x, y] = tableInfo.positions[position];
         if (addrInfo === undefined) {
           if (transform.k > 3) {
-            state.context.strokeStyle = "gray";
+            state.context.strokeStyle = CANVAS_COLORS.emptySlot;
             state.context.lineWidth = 0.1;
             state.context.strokeRect(x, y, ADDR_PIXEL_SIZE, ADDR_PIXEL_SIZE);
           }
@@ -397,7 +408,7 @@ function address_color(addrInfo, state) {
     case "services":
       return SERVICE_COLORS.hasOwnProperty(addrInfo.services)? SERVICE_COLORS[addrInfo.services]: d3.schemeTableau10[9];
     case "all-service-bits":
-      return addrInfo.services >= 0xFFFF0000 ? "red" : "white";
+      return addrInfo.services >= 0xFFFF0000 ? CANVAS_COLORS.allServiceBitsSet : CANVAS_COLORS.notAllServiceBitsSet;
     case "age":
       return state.ageColorScale(addrInfo.time);
     default:
