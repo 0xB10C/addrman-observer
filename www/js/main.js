@@ -120,11 +120,20 @@ function processGetRawAddrman(addrman) {
 // exactly and processGetRawAddrman() adds fields to the entries.
 let loadedGetRawAddrmanJSON = null;
 
-function loadGetRawAddrmanJSON(json) {
+const loadDetails = document.getElementById("load-details");
+
+// Loads the JSON text of a getrawaddrman RPC response. The name, e.g. the
+// file name or URL, is shown next to the title of the load section, which is
+// closed to make room for the other sections.
+function loadGetRawAddrmanJSON(json, name) {
   processGetRawAddrman(JSON.parse(json));
   loadedGetRawAddrmanJSON = json;
   document.getElementById("download").disabled = false;
   document.getElementById("empty-state").classList.add("d-none");
+  let loadedName = document.getElementById("loaded-name");
+  loadedName.textContent = name.split(/[/?#]/).filter(Boolean).pop() || name;
+  loadedName.title = name;
+  loadDetails.open = false;
 }
 
 function setLoading(loading) {
@@ -139,6 +148,8 @@ function showLoadError(err) {
   const loadError = document.getElementById("load-error");
   loadError.textContent = `Could not load addrman data: ${err}`;
   loadError.classList.remove("d-none");
+  // show the load controls to try again
+  loadDetails.open = true;
 }
 
 searchInput.on("input", () => search(state));
@@ -154,7 +165,7 @@ function loadFromURL(url) {
       return res.text();
     })
     .then((json) => {
-      loadGetRawAddrmanJSON(json);
+      loadGetRawAddrmanJSON(json, url);
     })
     .catch(showLoadError)
     .finally(() => setLoading(false));
@@ -194,7 +205,7 @@ function loadFromFile(file) {
   let fr = new FileReader();
   fr.onload = function (e) {
     try {
-      loadGetRawAddrmanJSON(e.target.result);
+      loadGetRawAddrmanJSON(e.target.result, file.name);
     } catch (err) {
       showLoadError(err);
     } finally {
