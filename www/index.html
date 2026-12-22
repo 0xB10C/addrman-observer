@@ -46,7 +46,7 @@
             </fieldset>
           </div>
           <div class="col my-2">
-            <input type="text" class="form-control" id="url" placeholder="https://..." />
+            <input type="text" class="form-control" id="url" placeholder="https://..." aria-label="URL of a getrawaddrman JSON dump" />
             <button class="btn btn-outline-primary" id="load-url">fetch from URL</button>
           </div>
           <div class="col my-2">
@@ -74,7 +74,7 @@
       <div class="row row-cols-1 row-cols-md-2">
         <div class="col">
           <span class="row">
-            <span class="col">mouse-over highlight</span>
+            <label class="col" for="highlight">mouse-over highlight</label>
             <span class="col-auto">
               <select name="highlight" id="highlight">
                 <option value="selected">selected</option>
@@ -90,7 +90,7 @@
         </div>
         <div class="col">
           <span class="row">
-            <span class="col">address color</span>
+            <label class="col" for="color">address color</label>
             <span class="col-auto">
               <span id="address-color-legend"></span>
               <select name="color" id="color">
