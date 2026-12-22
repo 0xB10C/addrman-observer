@@ -12,121 +12,82 @@
   <link href="css/style.css" rel="stylesheet">
 </head>
 
-<body class="container-fluid">
-  <nav class="navbar bg-body-tertiary">
-    <div class="container-fluid">
-      <a class="navbar-brand" href="#">
-        <img src="img/logo.svg" alt="" width="24" height="24" class="d-inline-block align-text-top">
-        addrman-observer
-      </a>
-      <a href="https://github.com/0xB10C/addrman-observer">source on GitHub</a>
-    </div>
+<body>
+  <nav class="app-navbar">
+    <a class="app-brand" href="./">
+      <img src="img/logo.svg" alt="" width="24" height="24">
+      addrman-observer
+    </a>
+    <a class="link-secondary small" href="https://github.com/0xB10C/addrman-observer">Source on GitHub</a>
   </nav>
 
-  <div class="card my-2">
-    <div class="card-header d-flex justify-content-between align-items-center">
-      Load addrman data
-      <button class="btn btn-sm btn-outline-secondary" id="download" disabled>download JSON</button>
-    </div>
-    <div class="card-body">
-      <div class="container text-center">
-        <div class="row row-cols-1 row-cols-md-3">
-          <div class="col my-2">
-            <fieldset style="border: 1px dashed black;" class="text-center mb-3 p-4">
-              <p class="small my-2">Drag &amp; Drop <br>getrawaddrman json dumps</p>
-              <input id="selectFiles" class="position-absolute invisible" type="file" accept="application/json" />
-              <label class="btn btn-outline-primary" for="selectFiles">Choose JSON file</label>
-            </fieldset>
-          </div>
-          <div class="col my-2">
-            <input type="text" class="form-control" id="url" placeholder="https://..." aria-label="URL of a getrawaddrman JSON dump" />
-            <button class="btn btn-outline-primary" id="load-url">fetch from URL</button>
-          </div>
-          <div class="col my-2">
-            <ol class="list-group">
-              <li class="list-group-item d-flex justify-content-between align-items-start">
-                <div>
-                  mainnet IPv4 and IPv6 sample addrman (14MB)
-                </div>
-                <button class="btn btn-outline-primary" onclick="loadFromURL('https://gist.githubusercontent.com/0xB10C/41aad0f94229172ee799e0948047266e/raw/d46f58f52c16b93857f8e72cba704cfc9f866d9d/mainnet.json')">load</button>
-              </li>
-            </ol>
-          </div>
-        </div>
-      </div>
-      <div id="loading" class="text-center d-none">
+  <main class="app-layout">
+    <section class="panel rail-section" aria-labelledby="load-title">
+      <h2 class="panel-title" id="load-title">Load addrman data</h2>
+      <div id="loading" class="load-status d-none">
         <div class="spinner-border spinner-border-sm" aria-hidden="true"></div>
-        <span role="status">loading addrman data...</span>
+        <span role="status">Loading addrman data…</span>
       </div>
-      <div id="load-error" class="alert alert-danger my-2 d-none" role="alert"></div>
-
-    </div>
-  </div>
-
-  <div class="card my-2">
-    <div class="card-header">
-      Visualization
-    </div>
-    <div class="card-body">
-
-      <div class="row row-cols-1 row-cols-md-2">
-        <div class="col">
-          <span class="row">
-            <label class="col" for="highlight">mouse-over highlight</label>
-            <span class="col-auto">
-              <select name="highlight" id="highlight">
-                <option value="selected">selected</option>
-                <option value="same-source">same source</option>
-                <option value="same-address">same address</option>
-                <option value="same-port">same port</option>
-                <option value="same-services">same services</option>
-                <option value="same-as">same mapped AS (asmap)</option>
-                <option value="same-source-as">same mapped source AS (asmap)</option>
-              </select>
-            </span>
-          </span>
-        </div>
-        <div class="col">
-          <span class="row">
-            <label class="col" for="color">address color</label>
-            <span class="col-auto">
-              <span id="address-color-legend" class="legend" aria-live="polite"></span>
-              <select name="color" id="color">
-                <option value="network">by network</option>
-                <option value="source_network">by source network</option>
-                <option value="age">by age</option>
-                <option value="services">by services</option>
-                <option value="all-service-bits">all service bits set</option>
-              </select>
-            </span>
-          </span>
-        </div>
-        <div class="col mt-2">
-          <span class="row">
-            <span class="col">search address</span>
-            <span class="col-auto">
-              <span id="search-count" class="text-muted small"></span>
-              <input type="text" id="search" placeholder="e.g. 1.2.3.4 or .onion" />
-            </span>
-          </span>
-        </div>
+      <div id="load-error" class="alert alert-danger load-error d-none" role="alert"></div>
+      <div class="load-controls">
+        <input id="selectFiles" class="visually-hidden" type="file" accept="application/json,.json">
+        <label class="btn btn-sm btn-primary" for="selectFiles">Choose file</label>
+        <form id="url-form" class="input-group input-group-sm load-url">
+          <input type="text" inputmode="url" class="form-control" id="url" placeholder="https://…/getrawaddrman.json"
+            aria-label="URL of a getrawaddrman JSON dump">
+          <button class="btn btn-outline-secondary" type="submit" id="load-url">Fetch</button>
+        </form>
+        <button class="btn btn-sm btn-outline-secondary" type="button" id="load-sample"
+          title="Load a mainnet sample addrman with IPv4 and IPv6 addresses">Load sample (14 MB)</button>
+        <button class="btn btn-sm btn-outline-secondary" type="button" id="download" disabled>Download JSON</button>
       </div>
+    </section>
+
+    <section class="panel rail-section" aria-labelledby="display-title">
+      <h2 class="panel-title" id="display-title">Display</h2>
+      <div class="display-field">
+        <label class="form-label" for="color">Address color</label>
+        <select class="form-select form-select-sm" name="color" id="color">
+          <option value="network">By network</option>
+          <option value="source_network">By source network</option>
+          <option value="age">By age</option>
+          <option value="services">By services</option>
+          <option value="all-service-bits">All service bits set</option>
+        </select>
+        <div id="address-color-legend" class="legend" aria-live="polite"></div>
+      </div>
+      <div class="display-field">
+        <label class="form-label" for="highlight">Mouse-over highlight</label>
+        <select class="form-select form-select-sm" name="highlight" id="highlight">
+          <option value="selected">Only the address under the cursor</option>
+          <option value="same-source">Same source</option>
+          <option value="same-address">Same address</option>
+          <option value="same-port">Same port</option>
+          <option value="same-services">Same services</option>
+          <option value="same-as">Same mapped AS (asmap)</option>
+          <option value="same-source-as">Same mapped source AS (asmap)</option>
+        </select>
+      </div>
+      <div class="display-field">
+        <label class="form-label" for="search">Search address <span id="search-count" class="text-secondary"></span></label>
+        <input type="search" class="form-control form-control-sm" id="search" placeholder="e.g. 1.2.3.4 or .onion">
+      </div>
+    </section>
+
+    <section class="panel canvas-panel" aria-label="Address tables">
       <div id="canvas_wrapper">
         <canvas id="canvas_highlight"></canvas>
         <canvas id="canvas"></canvas>
       </div>
-    </div>
-  </div>
-  <div class="card my-2">
-    <div class="card-header">
-      Statistics
-    </div>
-    <div class="card-body">
+    </section>
+
+    <section class="panel rail-section stats-section" aria-labelledby="stats-title">
+      <h2 class="panel-title" id="stats-title">Statistics</h2>
       <div id="stats" class="stats">
         <p class="stats-empty">Load an addrman to see its statistics.</p>
       </div>
-    </div>
-  </div>
+    </section>
+  </main>
 
   <div id="tooltip"></div>
 
