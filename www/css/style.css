@@ -47,6 +47,61 @@ body {
   text-decoration: none;
 }
 
+/* if the navbar doesn't fit on a line, the links wrap below the brand */
+.app-navbar {
+  flex-wrap: wrap;
+}
+
+.app-brand,
+.app-nav-links {
+  white-space: nowrap;
+}
+
+.app-nav-links {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  margin-left: auto;
+}
+
+.theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: .375rem;
+}
+
+/* show the icon of the chosen color theme */
+.theme-icon {
+  display: none;
+  flex: none;
+}
+
+.theme-toggle[data-theme="auto"] .theme-icon-auto,
+.theme-toggle[data-theme="light"] .theme-icon-light,
+.theme-toggle[data-theme="dark"] .theme-icon-dark {
+  display: block;
+}
+
+/* On small screens, only show the icon of the theme toggle, so that the
+   navbar fits on a line. */
+@media (max-width: 575.98px) {
+  .app-navbar {
+    gap: .75rem;
+  }
+
+  .app-nav-links {
+    gap: .5rem;
+  }
+
+  .theme-toggle {
+    --bs-btn-padding-x: .25rem;
+  }
+
+  .theme-toggle-label {
+    display: none;
+  }
+}
+
 /* On small screens, the sections are cards in one column: loading, display
    settings, tables and statistics. */
 .app-layout {
