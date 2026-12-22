@@ -12,18 +12,65 @@ state.zoom.on("zoom.reset-button", ({ transform }) => {
   resetZoomButton.disabled = transform.k == 1 && transform.x == 0 && transform.y == 0;
 });
 
-// Follow the light or dark color scheme of the OS. The tables are redrawn
-// when the data-bs-theme attribute changes.
+// The color theme can be chosen with the toggle in the navbar: "auto" follows
+// the light or dark color scheme of the OS. The choice is stored in
+// localStorage and applied by the inline script in index.html before the page
+// is rendered. The tables are redrawn when the data-bs-theme attribute changes.
+const THEME_STORAGE_KEY = "addrman-observer.theme";
+const THEME_CHOICES = ["auto", "light", "dark"];
+const THEME_NAMES = { auto: "Auto", light: "Light", dark: "Dark" };
 const darkColorScheme = window.matchMedia("(prefers-color-scheme: dark)");
+const themeToggle = document.getElementById("theme-toggle");
 
-function applyColorTheme() {
-  let theme = darkColorScheme.matches ? "dark" : "light";
-  if (document.documentElement.getAttribute("data-bs-theme") != theme) {
-    document.documentElement.setAttribute("data-bs-theme", theme);
+function loadThemeChoice() {
+  try {
+    let choice = localStorage.getItem(THEME_STORAGE_KEY);
+    return THEME_CHOICES.includes(choice) ? choice : "auto";
+  } catch (e) {
+    return "auto";
   }
 }
 
+function saveThemeChoice(choice) {
+  try {
+    if (choice == "auto") {
+      localStorage.removeItem(THEME_STORAGE_KEY);
+    } else {
+      localStorage.setItem(THEME_STORAGE_KEY, choice);
+    }
+  } catch (e) {
+    // the choice is kept until the page is reloaded
+  }
+}
+
+let themeChoice = loadThemeChoice();
+
+function applyColorTheme() {
+  let theme = themeChoice;
+  if (theme == "auto") {
+    theme = darkColorScheme.matches ? "dark" : "light";
+  }
+  if (document.documentElement.getAttribute("data-bs-theme") != theme) {
+    document.documentElement.setAttribute("data-bs-theme", theme);
+  }
+
+  let next = THEME_CHOICES[(THEME_CHOICES.indexOf(themeChoice) + 1) % THEME_CHOICES.length];
+  let describe = (choice) => choice == "auto" ? "Auto (same as the OS)" : THEME_NAMES[choice];
+  let label = `Color theme: ${describe(themeChoice)}. Switch to ${describe(next)}.`;
+  themeToggle.dataset.theme = themeChoice;
+  themeToggle.querySelector(".theme-toggle-label").textContent = THEME_NAMES[themeChoice];
+  themeToggle.setAttribute("aria-label", label);
+  themeToggle.title = label;
+}
+
+themeToggle.onclick = () => {
+  themeChoice = THEME_CHOICES[(THEME_CHOICES.indexOf(themeChoice) + 1) % THEME_CHOICES.length];
+  saveThemeChoice(themeChoice);
+  applyColorTheme();
+};
+
 darkColorScheme.addEventListener("change", applyColorTheme);
+applyColorTheme();
 
 function processGetRawAddrman(addrman) {
   reset_addrman_data(state);
