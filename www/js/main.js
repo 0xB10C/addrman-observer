@@ -127,19 +127,30 @@ function formatStats(stats) {
   </div>`;
 }
 
-// Counts the addrman entries per table and per network.
+// Counts the addrman entries per table, per network, and with each of the
+// known service flags set (for all entries and for IPv4 and IPv6 entries).
 function calcEntryStats(tables) {
   let stats = {
     tables: [],
     networks: new Map(),
+    services: Object.keys(SERVICES_NAME).map((flag) => ({ flag: flag, all: 0, clearnet: 0 })),
     entries: 0,
+    clearnetEntries: 0,
   };
   for (const [tableName, tableInfo] of Object.entries(tables)) {
     let entries = tableInfo.table.filter(Boolean);
     stats.tables.push({ name: tableName, entries: entries.length, slots: tableInfo.table.length });
     for (const entry of entries) {
+      let clearnet = entry.network == "ipv4" || entry.network == "ipv6";
       stats.entries++;
+      stats.clearnetEntries += clearnet;
       stats.networks.set(entry.network, (stats.networks.get(entry.network) || 0) + 1);
+      for (const service of stats.services) {
+        if (entry.services & service.flag) {
+          service.all++;
+          service.clearnet += clearnet;
+        }
+      }
     }
   }
   return stats;
@@ -173,5 +184,14 @@ function drawEntryStats(container, stats) {
     Array.from(stats.networks)
       .sort((a, b) => b[1] - a[1])
       .map(([network, count]) => [network, count, formatPercent(count, stats.entries)]),
+  );
+  addTable(
+    "entries with service flag set",
+    ["service flag", "all", "ipv4 + ipv6"],
+    stats.services.map((s) => [
+      SERVICES_NAME[s.flag],
+      formatPercent(s.all, stats.entries),
+      formatPercent(s.clearnet, stats.clearnetEntries),
+    ]),
   );
 }
