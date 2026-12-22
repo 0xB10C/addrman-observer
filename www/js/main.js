@@ -35,6 +35,7 @@ function processGetRawAddrman(addrman) {
   state.stats = stats;
   state.ageColorScale = d3.scaleSequential([stats.minNTime, stats.maxNTime], d3.interpolateRdYlGn);
   statsTable.html(formatStats(state.stats))
+  drawEntryStats(statsTable, calcEntryStats(state.tables))
   drawColorLegend(state)
   draw(false, state);
 }
@@ -94,4 +95,53 @@ function formatStats(stats) {
       </span>
     </div>
   </div>`;
+}
+
+// Counts the addrman entries per table and per network.
+function calcEntryStats(tables) {
+  let stats = {
+    tables: [],
+    networks: new Map(),
+    entries: 0,
+  };
+  for (const [tableName, tableInfo] of Object.entries(tables)) {
+    let entries = tableInfo.table.filter(Boolean);
+    stats.tables.push({ name: tableName, entries: entries.length, slots: tableInfo.table.length });
+    for (const entry of entries) {
+      stats.entries++;
+      stats.networks.set(entry.network, (stats.networks.get(entry.network) || 0) + 1);
+    }
+  }
+  return stats;
+}
+
+function formatPercent(count, total) {
+  return total > 0 ? (count / total * 100).toFixed(1) + "%" : "-";
+}
+
+// Appends tables with the entry stats to the container. Uses d3's text() as
+// the network names come from the loaded JSON.
+function drawEntryStats(container, stats) {
+  let row = container.append("div").attr("class", "row row-cols-1 row-cols-md-3 mt-3");
+  let addTable = (caption, header, rows) => {
+    let table = row.append("div").attr("class", "col")
+      .append("table").attr("class", "table table-sm small caption-top");
+    table.append("caption").text(caption);
+    table.append("thead").append("tr").selectAll("th").data(header).join("th").text((d) => d);
+    table.append("tbody").selectAll("tr").data(rows).join("tr")
+      .selectAll("td").data((d) => d).join("td").text((d) => d);
+  };
+
+  addTable(
+    "table fill level",
+    ["table", "entries", "slots", "filled"],
+    stats.tables.map((t) => [t.name, t.entries, t.slots, formatPercent(t.entries, t.slots)]),
+  );
+  addTable(
+    "entries by network",
+    ["network", "entries", "share"],
+    Array.from(stats.networks)
+      .sort((a, b) => b[1] - a[1])
+      .map(([network, count]) => [network, count, formatPercent(count, stats.entries)]),
+  );
 }
