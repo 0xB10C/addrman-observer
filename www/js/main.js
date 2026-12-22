@@ -1,6 +1,6 @@
 const statsTable = d3.select("#stats");
 
-let state = init_addrman_tables(
+const state = setup_addrman_view(
   NEW_HEIGHT,
   "#canvas",
   "#canvas_highlight",
@@ -9,11 +9,7 @@ let state = init_addrman_tables(
 draw(false, state);
 
 function processGetRawAddrman(addrman) {
-  state = init_addrman_tables(
-    NEW_HEIGHT,
-    "#canvas",
-    "#canvas_highlight",
-  );
+  reset_addrman_data(state);
 
   let stats = {
     minNTime: +Infinity,

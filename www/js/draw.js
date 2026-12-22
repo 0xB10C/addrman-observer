@@ -68,11 +68,7 @@ const colorSelect = d3.select("#color");
 const colorLegend = d3.select("#address-color-legend");
 const tooltip = d3.select("#tooltip");
 
-function init_addrman_tables(
-  height,
-  canvasName,
-  canvasHighlightName
-) {
+function new_addrman_tables() {
   let tables = {
     "new": {
       "table": new Array(NUM_NEW_BUCKETS * NUM_ADDR_PER_BUCKET),
@@ -98,18 +94,27 @@ function init_addrman_tables(
       tableInfo.positions[i] = [x + tableInfo.x_offset, y];
     }
   }
+  return tables;
+}
 
+// A quadtree to find the entry under the mouse cursor.
+function new_addrman_tree(state) {
+  return d3
+    .quadtree()
+    .x((d) => state.tables[d.table].positions[d.bucket * NUM_ADDR_PER_BUCKET + d.position][0])
+    .y((d) => state.tables[d.table].positions[d.bucket * NUM_ADDR_PER_BUCKET + d.position][1]);
+}
+
+// Sets up the canvases and registers the zoom, mouse and select handlers.
+// This must only be called once. Use reset_addrman_data() to clear the
+// loaded data before loading a new addrman.
+function setup_addrman_view(
+  height,
+  canvasName,
+  canvasHighlightName
+) {
   let border_width = 1 // px;
   let width = document.getElementById("canvas_wrapper").clientWidth - border_width * 2;
-
-  let tree = d3
-    .quadtree()
-    .x((d) => tables[d.table].positions[d.bucket * NUM_ADDR_PER_BUCKET + d.position][0])
-    .y((d) => tables[d.table].positions[d.bucket * NUM_ADDR_PER_BUCKET + d.position][1])
-    .extent([
-      [0, 0],
-      [width * 1.1, height * 1.1],
-    ]);
 
   // The main canvas for drawing buckets and addresses
   var canvas = d3.select(canvasName);
@@ -131,8 +136,8 @@ function init_addrman_tables(
   var contextHighlight = canvasHighlight.node().getContext("2d");
 
   let state = {
-    tables: tables,
-    tree: tree,
+    tables: new_addrman_tables(),
+    tree: null,
     context: context,
     contextHighlight: contextHighlight,
     currentZoom: d3.zoomIdentity,
@@ -141,6 +146,7 @@ function init_addrman_tables(
     ageColorScale: null,
     stats: null,
   };
+  state.tree = new_addrman_tree(state);
 
   const zoomContext = d3
     .zoom()
@@ -171,7 +177,7 @@ function init_addrman_tables(
       (e.clientY - e.target.getBoundingClientRect().top - state.currentZoom.y) /
       state.currentZoom.k;
 
-    let addrinfo = tree.find(x - ADDR_PIXEL_SIZE / 2, y - ADDR_PIXEL_SIZE / 2, 2);
+    let addrinfo = state.tree.find(x - ADDR_PIXEL_SIZE / 2, y - ADDR_PIXEL_SIZE / 2, 2);
     if (addrinfo) {
       tooltip
         .transition()
@@ -203,6 +209,16 @@ function init_addrman_tables(
   });
 
   return state;
+}
+
+// Removes all loaded entries, so a new addrman can be loaded.
+function reset_addrman_data(state) {
+  for (const tableInfo of Object.values(state.tables)) {
+    tableInfo.table = new Array(tableInfo.buckets * NUM_ADDR_PER_BUCKET);
+  }
+  state.tree = new_addrman_tree(state);
+  state.ageColorScale = null;
+  state.stats = null;
 }
 
 function draw_background(is_zoom, state, highlight) {
