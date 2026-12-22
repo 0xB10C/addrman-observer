@@ -47,6 +47,7 @@ let loadedGetRawAddrmanJSON = null;
 function loadGetRawAddrmanJSON(json) {
   processGetRawAddrman(JSON.parse(json));
   loadedGetRawAddrmanJSON = json;
+  document.getElementById("download").disabled = false;
 }
 
 function loadFromURL(url) {
@@ -60,6 +61,19 @@ function loadFromURL(url) {
       throw err;
     });
 }
+
+document.getElementById("download").onclick = function () {
+  if (!loadedGetRawAddrmanJSON) {
+    return;
+  }
+  const blob = new Blob([loadedGetRawAddrmanJSON], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "getrawaddrman.json";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url));
+};
 
 document.getElementById("load-url").onclick = function () {
   let url = document.getElementById("url").value;
