@@ -6,6 +6,7 @@
   --ao-panel-bg: var(--bs-body-bg);
   --ao-panel-border: var(--bs-border-color-translucent);
   --ao-muted: var(--bs-secondary-color);
+  --ao-tooltip-shadow: 0 .5rem 1.5rem rgba(0, 0, 0, .12), 0 1px 3px rgba(0, 0, 0, .08);
   --ao-overlay-bg: rgba(var(--bs-body-bg-rgb), .85);
   --ao-drop-bg: rgba(var(--bs-primary-rgb), .06);
   --ao-drop-border: var(--bs-primary);
@@ -177,16 +178,6 @@ body {
   font-weight: 500;
 }
 
-div#tooltip {
-  position: absolute;
-  display: inline-block;
-  padding: 10px;
-  background: white;
-  pointer-events: none;
-  opacity: 0;
-  z-index: 1;
-}
-
 #canvas_wrapper {
   position: relative;
   overflow: hidden;
@@ -354,4 +345,46 @@ div#tooltip {
   color: var(--ao-drop-color);
   font-size: 1.25rem;
   font-weight: 500;
+}
+
+#tooltip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1070;
+  max-width: min(28rem, calc(100vw - 16px));
+  padding: .5rem .75rem;
+  background: var(--ao-panel-bg);
+  border: 1px solid var(--ao-panel-border);
+  border-radius: var(--bs-border-radius);
+  box-shadow: var(--ao-tooltip-shadow);
+  font-size: .8125rem;
+  line-height: 1.4;
+  pointer-events: none;
+  visibility: hidden;
+}
+
+#tooltip.show {
+  visibility: visible;
+}
+
+#tooltip th {
+  padding: .0625rem .75rem .0625rem 0;
+  font-weight: 400;
+  color: var(--ao-muted);
+  white-space: nowrap;
+  vertical-align: top;
+}
+
+#tooltip td {
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.tooltip-note {
+  margin: .375rem 0 0;
+  padding-top: .375rem;
+  border-top: 1px solid var(--bs-border-color);
+  font-size: .75rem;
+  color: var(--ao-muted);
 }
