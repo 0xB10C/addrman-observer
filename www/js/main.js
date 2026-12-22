@@ -103,6 +103,7 @@ function processGetRawAddrman(addrman) {
   state.ageColorScale = d3.scaleSequential([stats.minNTime, stats.maxNTime], d3.interpolateRdYlGn);
   statsTable.html(formatStats(state.stats))
   drawEntryStats(statsTable, calcEntryStats(state.tables))
+  drawAgeStats(statsTable, calcAgeStats(state.tables, state.stats.maxNTime))
   drawColorLegend(state)
   draw(false, state);
   search(state);
@@ -389,4 +390,126 @@ function drawEntryStats(container, stats) {
       formatPercent(s.clearnet, stats.clearnetEntries),
     ]),
   );
+}
+
+const DAY_SECONDS = 24 * 60 * 60;
+// Bitcoin Core's ADDRMAN_HORIZON: addresses not seen for longer than this
+// are considered terrible (among other reasons) and can be replaced.
+const ADDRMAN_HORIZON_DAYS = 30;
+
+// Calculates the age of the addresses in each table relative to the newest
+// address in both tables, like the relative age in the tooltip. Counts each
+// address (and port) once, even if it's in several new table slots. The
+// histogram has a bin per day up to ADDRMAN_HORIZON_DAYS and a last bin for
+// the addresses older than that.
+function calcAgeStats(tables, newestTime) {
+  let stats = [];
+  for (const [tableName, tableInfo] of Object.entries(tables)) {
+    let seen = new Set();
+    let ages = [];
+    let histogram = new Array(ADDRMAN_HORIZON_DAYS + 1).fill(0);
+    let older = 0;
+    for (const entry of tableInfo.table) {
+      if (entry === undefined) {
+        continue;
+      }
+      let key = addressKey(entry);
+      if (seen.has(key)) {
+        continue;
+      }
+      seen.add(key);
+      let age = newestTime - entry.time;
+      ages.push(age);
+      if (age > ADDRMAN_HORIZON_DAYS * DAY_SECONDS) {
+        older++;
+        histogram[ADDRMAN_HORIZON_DAYS]++;
+      } else {
+        histogram[Math.min(ADDRMAN_HORIZON_DAYS - 1, Math.floor(age / DAY_SECONDS))]++;
+      }
+    }
+    stats.push({
+      name: tableName,
+      addresses: ages.length,
+      median: ages.length > 0 ? d3.median(ages) : null,
+      older: older,
+      histogram: histogram,
+    });
+  }
+  return stats;
+}
+
+function formatAge(seconds) {
+  if (seconds === null) {
+    return "-";
+  }
+  if (seconds < 3600) {
+    return Math.round(seconds / 60) + " min";
+  }
+  if (seconds < DAY_SECONDS) {
+    return (seconds / 3600).toFixed(1) + " h";
+  }
+  return (seconds / DAY_SECONDS).toFixed(1) + " d";
+}
+
+// The size of an age histogram in SVG units. The SVG is scaled to the width
+// of the statistics.
+const HISTOGRAM_WIDTH = 288;
+const HISTOGRAM_HEIGHT = 84;
+const HISTOGRAM_MARGIN = { top: 6, right: 2, bottom: 18, left: 40 };
+
+// Appends a table with the median age and the share of old addresses per
+// table, and an age histogram per table. The colors come from CSS, so that
+// they follow the color theme.
+function drawAgeStats(container, stats) {
+  addStatsTable(
+    container,
+    "Address age",
+    ["table", "median", `older than ${ADDRMAN_HORIZON_DAYS} d`],
+    stats.map((t) => [t.name, formatAge(t.median), formatPercent(t.older, t.addresses)]),
+    { note: "Relative to the newest address. An address in several new table slots is counted once." },
+  );
+
+  for (const t of stats) {
+    let figure = container.append("figure").attr("class", "stats-histogram");
+    figure.append("figcaption").text(`Age histogram of the ${t.name} table`);
+    let svg = figure.append("svg")
+      .attr("viewBox", `0 0 ${HISTOGRAM_WIDTH} ${HISTOGRAM_HEIGHT}`)
+      .attr("role", "img")
+      .attr("aria-label", `Number of addresses in the ${t.name} table per day of age, `
+        + `with the addresses older than ${ADDRMAN_HORIZON_DAYS} days in the last bar`);
+
+    let x = d3.scaleBand()
+      .domain(d3.range(t.histogram.length))
+      .range([HISTOGRAM_MARGIN.left + 2, HISTOGRAM_WIDTH - HISTOGRAM_MARGIN.right])
+      .paddingInner(0.15);
+    let y = d3.scaleLinear()
+      .domain([0, d3.max(t.histogram) / Math.max(1, t.addresses) || 1])
+      .range([HISTOGRAM_HEIGHT - HISTOGRAM_MARGIN.bottom, HISTOGRAM_MARGIN.top]);
+    let binLabel = (i) => i == ADDRMAN_HORIZON_DAYS
+      ? `older than ${ADDRMAN_HORIZON_DAYS} days`
+      : `${i} to ${i + 1} days old`;
+
+    svg.append("g").selectAll("rect").data(t.histogram).join("rect")
+      .attr("class", (_, i) => i == ADDRMAN_HORIZON_DAYS ? "bar bar-old" : "bar")
+      .attr("x", (_, i) => x(i))
+      .attr("width", x.bandwidth())
+      .attr("y", (d) => y(d / Math.max(1, t.addresses)))
+      .attr("height", (d) => y(0) - y(d / Math.max(1, t.addresses)))
+      .append("title")
+      .text((d, i) => `${binLabel(i)}: ${d} addresses (${formatPercent(d, t.addresses)})`);
+
+    svg.append("g")
+      .attr("class", "axis")
+      .attr("transform", `translate(0,${y(0)})`)
+      .call(d3.axisBottom(x)
+        .tickValues([0, 7, 14, 21, ADDRMAN_HORIZON_DAYS])
+        .tickFormat((i) => i == ADDRMAN_HORIZON_DAYS ? `>${ADDRMAN_HORIZON_DAYS}d` : `${i}d`)
+        .tickSizeOuter(0))
+      // keep the label of the last bar within the SVG
+      .call((g) => g.select(".tick:last-of-type text").attr("text-anchor", "end").attr("dx", x.bandwidth() / 2));
+    svg.append("g")
+      .attr("class", "axis")
+      .attr("transform", `translate(${HISTOGRAM_MARGIN.left},0)`)
+      .call(d3.axisLeft(y).ticks(2, "~%").tickSizeOuter(0));
+  }
 }
