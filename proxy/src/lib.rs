@@ -2,7 +2,6 @@
 
 use corepc_client::client_sync::v30::Client;
 use log::error;
-use std::process;
 use warp::reply::WithStatus;
 use warp::{http::StatusCode, reply, Filter, Rejection, Reply};
 
@@ -17,7 +16,10 @@ fn proxy_getrawaddrman(node: &config::Node) -> WithStatus<String> {
                 "Could not create a RPC client for node {}: {:?}",
                 node.url, e
             );
-            process::exit(1);
+            return reply::with_status(
+                String::from("INTERNAL_SERVER_ERROR"),
+                StatusCode::INTERNAL_SERVER_ERROR,
+            );
         }
     };
     match rpc.get_raw_addrman() {
