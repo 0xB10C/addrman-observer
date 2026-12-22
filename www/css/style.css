@@ -351,6 +351,39 @@ body {
   color: var(--ao-muted);
 }
 
+.stats-histogram {
+  margin: .5rem 0 .25rem;
+  font-size: .8125rem;
+}
+
+.stats-histogram figcaption {
+  color: var(--ao-muted);
+}
+
+.stats-histogram svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.stats-histogram .bar {
+  fill: var(--bs-primary);
+}
+
+.stats-histogram .bar-old {
+  fill: var(--bs-danger);
+}
+
+.stats-histogram .bar:hover {
+  opacity: .7;
+}
+
+/* d3's axes draw with currentColor */
+.stats-histogram .axis {
+  color: var(--ao-muted);
+  font-size: 10px;
+}
+
 /* in one column on medium screens, show the statistics tables side by side */
 @media (min-width: 576px) and (max-width: 991.98px) {
   .stats {
