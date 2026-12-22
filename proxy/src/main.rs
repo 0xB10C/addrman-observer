@@ -20,7 +20,7 @@ async fn main() {
         }
     };
 
-    let address = config.address.clone();
+    let address = config.address;
 
     warp::serve(proxy::routes(config)).run(address).await;
 }
