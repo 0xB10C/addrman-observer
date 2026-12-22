@@ -58,8 +58,13 @@ function loadGetRawAddrmanJSON(json) {
   document.getElementById("download").disabled = false;
 }
 
+function setLoading(loading) {
+  document.getElementById("loading").classList.toggle("d-none", !loading);
+}
+
 function loadFromURL(url) {
   console.log("loading getrawaddrman from ", url);
+  setLoading(true);
   fetch(url)
     .then((res) => res.text())
     .then((json) => {
@@ -67,7 +72,8 @@ function loadFromURL(url) {
     })
     .catch((err) => {
       throw err;
-    });
+    })
+    .finally(() => setLoading(false));
 }
 
 document.getElementById("download").onclick = function () {
@@ -92,10 +98,18 @@ document.getElementById('selectFiles').addEventListener('change', function(e) {
   if (e.target.files[0]) {
     var fr = new FileReader();
     fr.onload = function (e) {
-      loadGetRawAddrmanJSON(e.target.result);
+      try {
+        loadGetRawAddrmanJSON(e.target.result);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fr.onerror = function () {
+      setLoading(false);
     };
     var files = document.getElementById("selectFiles").files;
 
+    setLoading(true);
     fr.readAsText(files.item(0));
   }
 });
