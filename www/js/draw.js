@@ -52,6 +52,18 @@ const CANVAS_THEMES = {
     notAllServiceBitsSet: "white",
     searchMatch: "red",
   },
+  dark: {
+    // the lighter counterparts of the Dark2 colors, with the same hues
+    network: network_colors(d3.schemeSet2),
+    bucket: "#343a40",
+    label: "#dee2e6",
+    labelMuted: "#adb5bd",
+    highlight: "white",
+    emptySlot: "#868e96",
+    allServiceBitsSet: "#ff4d4d",
+    notAllServiceBitsSet: "#dee2e6",
+    searchMatch: "#ff4d4d",
+  },
 };
 
 // The canvas colors for the current color theme, as set by the data-bs-theme
@@ -234,6 +246,13 @@ function setup_addrman_view(
     drawColorLegend(state)
     draw(false, state)
   });
+
+  // Redraw with the colors of the new theme when the color theme changes.
+  // This keeps the current zoom.
+  new MutationObserver(() => {
+    drawColorLegend(state);
+    draw(false, state);
+  }).observe(document.documentElement, { attributeFilter: ["data-bs-theme"] });
 
   fit_addrman_view(state);
 
