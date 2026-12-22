@@ -7,6 +7,13 @@
   <title>addrman-observer</title>
   <meta name="description" content="Visualize the new and tried tables of a Bitcoin Core address manager (addrman) from getrawaddrman RPC dumps.">
   <link rel="icon" type="image/svg+xml" href="img/logo.svg">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    // Set the color theme before the page is rendered, so that it doesn't
+    // flash in the light theme. js/main.js keeps it up to date.
+    document.documentElement.setAttribute("data-bs-theme",
+      matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  </script>
   <link href="css/bootstrap.min.css" rel="stylesheet"
     integrity="sha384-T3c6CoIi6uLrA9TneNEoa7RxnatzjcDSCmG1MXxSR1GAsXEV/Dwwykc2MPK8M2HN" crossorigin="anonymous">
   <link href="css/style.css" rel="stylesheet">

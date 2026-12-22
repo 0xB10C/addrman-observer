@@ -12,6 +12,19 @@ state.zoom.on("zoom.reset-button", ({ transform }) => {
   resetZoomButton.disabled = transform.k == 1 && transform.x == 0 && transform.y == 0;
 });
 
+// Follow the light or dark color scheme of the OS. The tables are redrawn
+// when the data-bs-theme attribute changes.
+const darkColorScheme = window.matchMedia("(prefers-color-scheme: dark)");
+
+function applyColorTheme() {
+  let theme = darkColorScheme.matches ? "dark" : "light";
+  if (document.documentElement.getAttribute("data-bs-theme") != theme) {
+    document.documentElement.setAttribute("data-bs-theme", theme);
+  }
+}
+
+darkColorScheme.addEventListener("change", applyColorTheme);
+
 function processGetRawAddrman(addrman) {
   reset_addrman_data(state);
 
