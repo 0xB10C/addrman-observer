@@ -1,0 +1,23 @@
+{
+  "new": {
+    "0/5": {
+      "address": "1.2.3.4",
+      "port": 8333,
+      "network": "ipv4",
+      "services": 1033,
+      "time": 1700000000,
+      "source": "5.6.7.8",
+      "source_network": "ipv4"
+    },
+    "7/12": {
+      "address": "pg6mmjiyjmcrsslvykfwnntlaru7p5svn6y2ymmju6nubxndf4pscryd.onion",
+      "port": 8333,
+      "network": "onion",
+      "services": 3081,
+      "time": 1700000100,
+      "source": "1.2.3.4",
+      "source_network": "ipv4"
+    }
+  },
+  "tried": {}
+}
