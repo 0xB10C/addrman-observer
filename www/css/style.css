@@ -1,0 +1,9 @@
+div#tooltip {
+  position: absolute;
+  display: inline-block;
+  padding: 10px;
+  background: white;
+  pointer-events: none;
+  opacity: 0;
+  z-index: 1;
+}
