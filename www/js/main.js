@@ -137,21 +137,15 @@ window.onload = (event) => {
 };
 
 function formatStats(stats) {
+  let formatTime = (time) =>
+    `${new Date(time * 1000).toLocaleString()}<span class="stats-timestamp">${time}</span>`;
   return `
-  <div class="row row-cols-2">
-    <div class="col">
-      <span class="row">
-        <span class="text-muted small col">oldest address</span>
-        <span class="col-auto">${new Date(stats.minNTime * 1000).toLocaleString()} (${stats.minNTime})</span>
-      </span>
-    </div>
-    <div class="col">
-      <span class="row">
-        <span class="text-muted small col">newest address</span>
-        <span class="col-auto">${new Date(stats.maxNTime * 1000).toLocaleString()} (${stats.maxNTime})</span>
-      </span>
-    </div>
-  </div>`;
+  <dl class="stats-times">
+    <dt>Oldest address</dt>
+    <dd>${formatTime(stats.minNTime)}</dd>
+    <dt>Newest address</dt>
+    <dd>${formatTime(stats.maxNTime)}</dd>
+  </dl>`;
 }
 
 // Counts the addrman entries per table, per network, and with each of the
@@ -190,30 +184,31 @@ function formatPercent(count, total) {
 // Appends tables with the entry stats to the container. Uses d3's text() as
 // the network names come from the loaded JSON.
 function drawEntryStats(container, stats) {
-  let row = container.append("div").attr("class", "row row-cols-1 row-cols-md-3 mt-3");
+  // The first column is a name, the others are numbers.
+  let alignClass = (_, i) => i > 0 ? "text-end" : null;
   let addTable = (caption, header, rows) => {
-    let table = row.append("div").attr("class", "col")
-      .append("table").attr("class", "table table-sm small caption-top");
+    let table = container.append("table").attr("class", "table table-sm stats-table caption-top");
     table.append("caption").text(caption);
-    table.append("thead").append("tr").selectAll("th").data(header).join("th").text((d) => d);
+    table.append("thead").append("tr").selectAll("th").data(header).join("th")
+      .attr("scope", "col").attr("class", alignClass).text((d) => d);
     table.append("tbody").selectAll("tr").data(rows).join("tr")
-      .selectAll("td").data((d) => d).join("td").text((d) => d);
+      .selectAll("td").data((d) => d).join("td").attr("class", alignClass).text((d) => d);
   };
 
   addTable(
-    "table fill level",
+    "Table fill level",
     ["table", "entries", "slots", "filled"],
     stats.tables.map((t) => [t.name, t.entries, t.slots, formatPercent(t.entries, t.slots)]),
   );
   addTable(
-    "entries by network",
+    "Entries by network",
     ["network", "entries", "share"],
     Array.from(stats.networks)
       .sort((a, b) => b[1] - a[1])
       .map(([network, count]) => [network, count, formatPercent(count, stats.entries)]),
   );
   addTable(
-    "entries with service flag set",
+    "Entries with service flag set",
     ["service flag", "all", "ipv4 + ipv6"],
     stats.services.map((s) => [
       SERVICES_NAME[s.flag],

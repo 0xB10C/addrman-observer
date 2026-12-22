@@ -56,3 +56,63 @@ div#tooltip {
   height: .625rem;
   border-radius: 2px;
 }
+
+.stats-empty {
+  margin: 0;
+  font-size: .875rem;
+  color: var(--ao-muted);
+}
+
+.stats-times {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: .125rem .75rem;
+  margin-bottom: .25rem;
+  font-size: .8125rem;
+}
+
+.stats-times dt {
+  font-weight: 400;
+  color: var(--ao-muted);
+}
+
+.stats-times dd {
+  margin: 0;
+  text-align: right;
+}
+
+.stats-timestamp {
+  display: block;
+  font-size: .75rem;
+  color: var(--ao-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.stats-table {
+  margin-bottom: .25rem;
+  font-size: .8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.stats-table:last-child {
+  margin-bottom: 0;
+}
+
+.stats-table caption {
+  padding: .5rem 0 .125rem;
+  font-weight: 600;
+  color: var(--bs-body-color);
+}
+
+.stats-table > :not(caption) > * > * {
+  padding: .125rem .25rem;
+}
+
+.stats-table th {
+  font-weight: 500;
+  color: var(--ao-muted);
+}
+
+.stats {
+  max-width: 32rem;
+}
