@@ -70,6 +70,19 @@ body {
   padding: .5rem;
 }
 
+.canvas-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  padding: 0 0 .5rem .25rem;
+}
+
+.canvas-hint {
+  font-size: .8125rem;
+  color: var(--ao-muted);
+}
+
 /* On medium screens, the load and display sections sit side by side above
    the tables. */
 @media (min-width: 768px) and (max-width: 991.98px) {

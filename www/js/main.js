@@ -6,6 +6,12 @@ const state = setup_addrman_view(
   "#canvas_highlight",
 );
 
+const resetZoomButton = document.getElementById("reset-zoom");
+resetZoomButton.onclick = () => reset_zoom(state);
+state.zoom.on("zoom.reset-button", ({ transform }) => {
+  resetZoomButton.disabled = transform.k == 1 && transform.x == 0 && transform.y == 0;
+});
+
 function processGetRawAddrman(addrman) {
   reset_addrman_data(state);
 
