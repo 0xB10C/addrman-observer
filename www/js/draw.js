@@ -416,7 +416,7 @@ function drawColorLegend(state) {
       break;
     default:
       alert("not implemented")
-      colorLegend.textContent("not implemented")
+      colorLegend.text("not implemented")
   }
 }
 
