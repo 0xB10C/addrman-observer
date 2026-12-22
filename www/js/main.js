@@ -107,6 +107,7 @@ function processGetRawAddrman(addrman) {
   drawAgeStats(statsTable, calcAgeStats(state.tables, state.stats.maxNTime))
   drawSlotStats(statsTable, calcSlotStats(slotCounts.new))
   drawPortStats(statsTable, calcPortStats(state.tables))
+  drawNetgroupStats(statsTable, calcNetgroupStats(state.tables))
   drawColorLegend(state)
   draw(false, state);
   search(state);
@@ -613,5 +614,87 @@ function drawPortStats(container, stats) {
         ? `${stats.addresses} addresses are in the addrman with more than one port, the top ${stats.top.length} are shown.`
         : `${stats.addresses} addresses are in the addrman with more than one port.`,
     },
+  ).classed("stats-table-addresses", true);
+}
+
+// The number of netgroups with the most addresses that are shown.
+const TOP_NETGROUPS = 10;
+
+// Counts the addresses per netgroup of the address and per netgroup of its
+// source, per table. An address in several new table slots is counted once.
+function calcNetgroupStats(tables) {
+  let groupName = (address, network) => formatGroup(getGroup(address, network));
+  // the source group names by network and source, as many addresses share a
+  // source
+  let sourceGroupNames = new Map();
+  let sourceGroupName = (source, network) => {
+    let names = sourceGroupNames.get(network);
+    if (names === undefined) {
+      names = new Map();
+      sourceGroupNames.set(network, names);
+    }
+    let name = names.get(source);
+    if (name === undefined) {
+      name = groupName(source, network);
+      names.set(source, name);
+    }
+    return name;
+  };
+  let groups = new Map();
+  let sourceGroups = new Map();
+  let count = (counts, name, tableName) => {
+    if (!counts.has(name)) {
+      counts.set(name, { name: name, new: 0, tried: 0 });
+    }
+    counts.get(name)[tableName]++;
+  };
+  for (const [tableName, tableInfo] of Object.entries(tables)) {
+    let seen = new Set();
+    for (const entry of tableInfo.table) {
+      if (entry === undefined) {
+        continue;
+      }
+      let key = addressKey(entry);
+      if (seen.has(key)) {
+        continue;
+      }
+      seen.add(key);
+      count(groups, groupName(entry.address, entry.network), tableName);
+      count(sourceGroups, sourceGroupName(entry.source, entry.source_network), tableName);
+    }
+  }
+  let top = (counts) => Array.from(counts.values())
+    .sort((a, b) => (b.new + b.tried) - (a.new + a.tried) || d3.ascending(a.name, b.name))
+    .slice(0, TOP_NETGROUPS);
+  return {
+    groups: groups.size,
+    top: top(groups),
+    sourceGroups: sourceGroups.size,
+    topSources: top(sourceGroups),
+  };
+}
+
+function drawNetgroupStats(container, stats) {
+  let shown = (total) => total > TOP_NETGROUPS
+    ? `${total} netgroups, the top ${TOP_NETGROUPS} are shown.`
+    : `${total} netgroup${total == 1 ? "" : "s"}.`;
+  let rows = (groups) => groups.map((g) => [g.name, g.new, g.tried, g.new + g.tried]);
+  addStatsTable(
+    container,
+    "Netgroups with the most addresses",
+    ["netgroup", "new", "tried", "total"],
+    rows(stats.top),
+    {
+      note: "Grouped like Bitcoin Core does without asmap: IPv4 by /16, IPv6 by /32 (he.net /36), "
+        + "Tor and I2P by the first 4 bits, CJDNS by 12 bits. Nodes using asmap group IPv4 and IPv6 "
+        + `by AS instead. ${shown(stats.groups)}`,
+    },
+  ).classed("stats-table-addresses", true);
+  addStatsTable(
+    container,
+    "Source netgroups with the most addresses",
+    ["source netgroup", "new", "tried", "total"],
+    rows(stats.topSources),
+    { note: `The netgroups of the peers the addresses were learned from. ${shown(stats.sourceGroups)}` },
   ).classed("stats-table-addresses", true);
 }
