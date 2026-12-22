@@ -99,10 +99,21 @@ document.getElementById("download").onclick = function () {
   setTimeout(() => URL.revokeObjectURL(url));
 };
 
-document.getElementById("load-url").onclick = function () {
-  let url = document.getElementById("url").value;
-  loadFromURL(url);
+const SAMPLE_URL = "https://gist.githubusercontent.com/0xB10C/41aad0f94229172ee799e0948047266e/raw/d46f58f52c16b93857f8e72cba704cfc9f866d9d/mainnet.json";
+
+document.getElementById("load-sample").onclick = function () {
+  loadFromURL(SAMPLE_URL);
 };
+
+document.getElementById("url-form").addEventListener("submit", function (e) {
+  e.preventDefault();
+  let url = document.getElementById("url").value.trim();
+  if (!url) {
+    document.getElementById("url").focus();
+    return;
+  }
+  loadFromURL(url);
+});
 
 document.getElementById('selectFiles').addEventListener('change', function(e) {
   if (e.target.files[0]) {

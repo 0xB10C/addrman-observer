@@ -1,5 +1,157 @@
 :root {
+  --ao-gap: 1rem;
+  --ao-rail-width: 320px;
+  /* colors, based on the Bootstrap theme variables */
+  --ao-page-bg: var(--bs-tertiary-bg);
+  --ao-panel-bg: var(--bs-body-bg);
+  --ao-panel-border: var(--bs-border-color-translucent);
   --ao-muted: var(--bs-secondary-color);
+}
+
+html {
+  /* don't change the width available to the tables when a scrollbar appears */
+  scrollbar-gutter: stable;
+}
+
+body {
+  background: var(--ao-page-bg);
+}
+
+.app-navbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: .5rem var(--ao-gap);
+  background: var(--ao-panel-bg);
+  border-bottom: 1px solid var(--ao-panel-border);
+}
+
+.app-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  font-weight: 600;
+  color: var(--bs-body-color);
+  text-decoration: none;
+}
+
+/* On small screens, the sections are cards in one column: loading, display
+   settings, tables and statistics. */
+.app-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--ao-gap);
+  padding: var(--ao-gap);
+}
+
+.panel {
+  min-width: 0;
+  padding: 1rem;
+  background: var(--ao-panel-bg);
+  border: 1px solid var(--ao-panel-border);
+  border-radius: var(--bs-border-radius-lg);
+}
+
+.panel-title {
+  margin-bottom: .75rem;
+  font-size: .75rem;
+  font-weight: 600;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  color: var(--ao-muted);
+}
+
+.canvas-panel {
+  padding: .5rem;
+}
+
+/* On medium screens, the load and display sections sit side by side above
+   the tables. */
+@media (min-width: 768px) and (max-width: 991.98px) {
+  .app-layout {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .canvas-panel,
+  .stats-section {
+    grid-column: 1 / -1;
+  }
+}
+
+/* On large screens, the sections other than the tables form a rail on the
+   left that reaches to the bottom of the page. */
+@media (min-width: 992px) {
+  body {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+  }
+
+  .app-layout {
+    flex: 1;
+    grid-template-columns: var(--ao-rail-width) minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr;
+    gap: 0 var(--ao-gap);
+    padding: 0 var(--ao-gap) 0 0;
+  }
+
+  .rail-section {
+    grid-column: 1;
+    border: 0;
+    border-right: 1px solid var(--ao-panel-border);
+    border-radius: 0;
+  }
+
+  .rail-section:not(:last-child) {
+    border-bottom: 1px solid var(--ao-panel-border);
+  }
+
+  .canvas-panel {
+    grid-column: 2;
+    grid-row: 1 / -1;
+    align-self: start;
+    margin: var(--ao-gap) 0 calc(var(--ao-gap) * 2);
+  }
+}
+
+.load-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+
+.load-controls > * {
+  flex: 1 1 auto;
+}
+
+.load-controls .load-url {
+  flex-basis: 100%;
+}
+
+.load-status {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  margin-bottom: .75rem;
+  font-size: .875rem;
+  color: var(--ao-muted);
+}
+
+.load-error {
+  margin-bottom: .75rem;
+  padding: .5rem .75rem;
+  font-size: .875rem;
+}
+
+.display-field + .display-field {
+  margin-top: 1rem;
+}
+
+.display-field .form-label {
+  margin-bottom: .25rem;
+  font-size: .875rem;
+  font-weight: 500;
 }
 
 div#tooltip {
@@ -113,6 +265,16 @@ div#tooltip {
   color: var(--ao-muted);
 }
 
-.stats {
-  max-width: 32rem;
+/* in one column on medium screens, show the statistics tables side by side */
+@media (min-width: 576px) and (max-width: 991.98px) {
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    column-gap: 1.5rem;
+  }
+
+  .stats > :is(.stats-times, .stats-empty) {
+    grid-column: 1 / -1;
+  }
 }
