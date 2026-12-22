@@ -337,35 +337,38 @@ function formatPercent(count, total) {
   return total > 0 ? (count / total * 100).toFixed(1) + "%" : "-";
 }
 
-// Appends tables with the entry stats to the container. Uses d3's text() as
-// the network names come from the loaded JSON.
-function drawEntryStats(container, stats) {
-  // The first column is a name, the others are numbers.
+// Appends a statistics table to the container. The first column is a name,
+// the others are numbers. The optional note is shown below the caption, and
+// the optional footer rows below the other rows, e.g. for totals. Uses d3's
+// text() as names can come from the loaded JSON.
+function addStatsTable(container, caption, header, rows, { footer = [], note = null } = {}) {
   let alignClass = (_, i) => i > 0 ? "text-end" : null;
-  // The optional note is shown below the caption, and the optional footer
-  // rows below the other rows, e.g. for totals.
-  let addTable = (caption, header, rows, { footer = [], note = null } = {}) => {
-    let table = container.append("table").attr("class", "table table-sm stats-table caption-top");
-    let captionElement = table.append("caption").text(caption);
-    if (note) {
-      captionElement.append("span").attr("class", "stats-note").text(note);
+  let table = container.append("table").attr("class", "table table-sm stats-table caption-top");
+  let captionElement = table.append("caption").text(caption);
+  if (note) {
+    captionElement.append("span").attr("class", "stats-note").text(note);
+  }
+  table.append("thead").append("tr").selectAll("th").data(header).join("th")
+    .attr("scope", "col").attr("class", alignClass).text((d) => d);
+  for (const [section, sectionRows] of [["tbody", rows], ["tfoot", footer]]) {
+    if (sectionRows.length > 0) {
+      table.append(section).selectAll("tr").data(sectionRows).join("tr")
+        .selectAll("td").data((d) => d).join("td").attr("class", alignClass).text((d) => d);
     }
-    table.append("thead").append("tr").selectAll("th").data(header).join("th")
-      .attr("scope", "col").attr("class", alignClass).text((d) => d);
-    for (const [section, sectionRows] of [["tbody", rows], ["tfoot", footer]]) {
-      if (sectionRows.length > 0) {
-        table.append(section).selectAll("tr").data(sectionRows).join("tr")
-          .selectAll("td").data((d) => d).join("td").attr("class", alignClass).text((d) => d);
-      }
-    }
-  };
+  }
+  return table;
+}
 
-  addTable(
+// Appends tables with the entry stats to the container.
+function drawEntryStats(container, stats) {
+  addStatsTable(
+    container,
     "Table fill level",
     ["table", "entries", "slots", "filled"],
     stats.tables.map((t) => [t.name, t.entries, t.slots, formatPercent(t.entries, t.slots)]),
   );
-  addTable(
+  addStatsTable(
+    container,
     "Unique addresses by network",
     ["network", "new", "tried", "total"],
     Array.from(stats.networks)
@@ -376,7 +379,8 @@ function drawEntryStats(container, stats) {
       note: "An address (and port) in several new table slots is counted once, like getaddrmaninfo does.",
     },
   );
-  addTable(
+  addStatsTable(
+    container,
     "Entries with service flag set",
     ["service flag", "all", "ipv4 + ipv6"],
     stats.services.map((s) => [
