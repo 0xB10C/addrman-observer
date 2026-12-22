@@ -79,7 +79,7 @@ fn parse_rpc_auth(node_config: &TomlNode) -> Result<Auth, ConfigError> {
     Err(ConfigError::NoBitcoinCoreRpcAuth)
 }
 
-pub(crate) fn parse_config(config_string: &str) -> Result<Config, ConfigError> {
+pub fn parse_config(config_string: &str) -> Result<Config, ConfigError> {
     let toml_config: TomlConfig = toml::from_str(config_string)?;
 
     let mut nodes: BTreeMap<String, Node> = BTreeMap::new();
