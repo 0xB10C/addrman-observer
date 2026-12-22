@@ -106,6 +106,7 @@ function processGetRawAddrman(addrman) {
   drawEntryStats(statsTable, calcEntryStats(state.tables))
   drawAgeStats(statsTable, calcAgeStats(state.tables, state.stats.maxNTime))
   drawSlotStats(statsTable, calcSlotStats(slotCounts.new))
+  drawPortStats(statsTable, calcPortStats(state.tables))
   drawColorLegend(state)
   draw(false, state);
   search(state);
@@ -564,4 +565,53 @@ function drawSlotStats(container, stats) {
         + "Color the addresses by their new table slots to see them.",
     },
   );
+}
+
+// The number of addresses with the most ports that are shown.
+const TOP_PORTS_PER_ADDRESS = 10;
+
+// Finds the addresses that are in the addrman with more than one port, in
+// either table.
+function calcPortStats(tables) {
+  let ports = new Map();
+  for (const tableInfo of Object.values(tables)) {
+    for (const entry of tableInfo.table) {
+      if (entry === undefined) {
+        continue;
+      }
+      if (!ports.has(entry.address)) {
+        ports.set(entry.address, new Set());
+      }
+      ports.get(entry.address).add(entry.port);
+    }
+  }
+  let multiple = [];
+  for (const [address, addressPorts] of ports) {
+    if (addressPorts.size > 1) {
+      multiple.push({ address: address, ports: addressPorts.size });
+    }
+  }
+  multiple.sort((a, b) => b.ports - a.ports || d3.ascending(a.address, b.address));
+  return { addresses: multiple.length, top: multiple.slice(0, TOP_PORTS_PER_ADDRESS) };
+}
+
+function drawPortStats(container, stats) {
+  let caption = "Addresses with the most ports";
+  if (stats.addresses == 0) {
+    let empty = container.append("div").attr("class", "stats-empty-table");
+    empty.append("p").attr("class", "stats-caption").text(caption);
+    empty.append("p").attr("class", "stats-note").text("No address is in the addrman with more than one port.");
+    return;
+  }
+  addStatsTable(
+    container,
+    caption,
+    ["address", "ports"],
+    stats.top.map((a) => [a.address, a.ports]),
+    {
+      note: stats.addresses > stats.top.length
+        ? `${stats.addresses} addresses are in the addrman with more than one port, the top ${stats.top.length} are shown.`
+        : `${stats.addresses} addresses are in the addrman with more than one port.`,
+    },
+  ).classed("stats-table-addresses", true);
 }

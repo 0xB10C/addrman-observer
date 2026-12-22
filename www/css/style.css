@@ -344,6 +344,22 @@ body {
   font-weight: 600;
 }
 
+/* long addresses, e.g. onion addresses, wrap anywhere */
+.stats-table-addresses td:first-child {
+  overflow-wrap: anywhere;
+}
+
+.stats-empty-table {
+  margin-bottom: .25rem;
+  font-size: .8125rem;
+}
+
+.stats-caption {
+  margin: 0;
+  padding: .5rem 0 .125rem;
+  font-weight: 600;
+}
+
 .stats-note {
   display: block;
   font-size: .75rem;
