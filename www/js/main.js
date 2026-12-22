@@ -99,6 +99,7 @@ function processGetRawAddrman(addrman) {
       stats.minNTime = Math.min(stats.minNTime, entry.time)
     }
   }
+  countAddressSlots(state.tables);
   state.stats = stats;
   state.ageColorScale = d3.scaleSequential([stats.minNTime, stats.maxNTime], d3.interpolateRdYlGn);
   statsTable.html(formatStats(state.stats))
@@ -511,5 +512,21 @@ function drawAgeStats(container, stats) {
       .attr("class", "axis")
       .attr("transform", `translate(${HISTOGRAM_MARGIN.left},0)`)
       .call(d3.axisLeft(y).ticks(2, "~%").tickSizeOuter(0));
+  }
+}
+
+// Counts the slots each address (and port) is in, per table, and sets it as
+// the entry's slots, e.g. for the address color.
+function countAddressSlots(tables) {
+  for (const tableInfo of Object.values(tables)) {
+    let tableCounts = new Map();
+    let entries = tableInfo.table.filter(Boolean);
+    for (const entry of entries) {
+      let key = addressKey(entry);
+      tableCounts.set(key, (tableCounts.get(key) || 0) + 1);
+    }
+    for (const entry of entries) {
+      entry.slots = tableCounts.get(addressKey(entry));
+    }
   }
 }
