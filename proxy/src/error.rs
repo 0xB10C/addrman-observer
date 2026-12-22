@@ -72,3 +72,51 @@ impl From<AddrParseError> for ConfigError {
         ConfigError::AddrError(err)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::error::Error;
+    use std::str::FromStr;
+
+    // The messages contain the details of the error.
+    #[test]
+    fn test_display_contains_details() {
+        assert!(ConfigError::NodeNameTooLong
+            .to_string()
+            .contains(&MAX_NAME_LENGTH.to_string()));
+        assert!(ConfigError::DuplicateNodeName(String::from("alice"))
+            .to_string()
+            .contains("'alice'"));
+        assert!(ConfigError::DuplicateNodeId(42).to_string().contains("42"));
+
+        let io_error = io::Error::new(io::ErrorKind::NotFound, "no such file");
+        assert!(ConfigError::from(io_error)
+            .to_string()
+            .contains("no such file"));
+    }
+
+    // Errors wrapping another error expose it as source.
+    #[test]
+    fn test_source() {
+        let addr_error = std::net::SocketAddr::from_str("invalid").unwrap_err();
+        assert!(ConfigError::from(addr_error).source().is_some());
+        let io_error = io::Error::other("error");
+        assert!(ConfigError::from(io_error).source().is_some());
+        let toml_error = toml::from_str::<toml::Table>("{{{").unwrap_err();
+        assert!(ConfigError::from(toml_error).source().is_some());
+
+        assert!(ConfigError::NoNodes.source().is_none());
+    }
+
+    // Different kinds of errors are not equal.
+    #[test]
+    fn test_eq_different_kinds() {
+        assert_eq!(ConfigError::NoNodes, ConfigError::NoNodes);
+        assert_ne!(ConfigError::NoNodes, ConfigError::NoBitcoinCoreRpcAuth);
+        assert_ne!(
+            ConfigError::NodeNameTooLong,
+            ConfigError::CookieFileDoesNotExist
+        );
+    }
+}
