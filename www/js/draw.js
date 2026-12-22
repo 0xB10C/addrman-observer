@@ -186,7 +186,16 @@ function init_addrman_tables(
       tooltip.transition()
         .duration(10)
         .style("opacity", 0);
+      draw_background(false, state);
     }
+  });
+
+  // hide the tooltip and remove the highlight when the mouse leaves the canvas
+  d3.select(state.context.canvas).on("mouseleave", () => {
+    tooltip.transition()
+      .duration(10)
+      .style("opacity", 0);
+    draw_background(false, state);
   });
 
   colorSelect.on("change", (_) => {
