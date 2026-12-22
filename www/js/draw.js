@@ -176,8 +176,8 @@ function init_addrman_tables(
       tooltip
         .transition()
         .duration(10)
-        .style("top", e.clientY + 5 + "px")
-        .style("left", e.clientX + 5 + "px")
+        .style("top", e.pageY + 5 + "px")
+        .style("left", e.pageX + 5 + "px")
         .style("opacity", 1)
       tooltip.html(formatTooltip(addrinfo, state.stats));
       draw_background(false, state, addrinfo);
