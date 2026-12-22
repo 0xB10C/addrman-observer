@@ -15,7 +15,7 @@ const TABLE_GAP = 32;
 // Space around the tables (in CSS pixels).
 const CANVAS_PADDING = 4;
 // Space reserved above each table for its title (in CSS pixels).
-const TITLE_SPACE = 0;
+const TITLE_SPACE = 22;
 // If the tables would be drawn smaller than this when side by side, the tried
 // table is drawn below the new table instead.
 const MIN_SIDE_BY_SIDE_SCALE = 0.5;
@@ -40,7 +40,8 @@ const NETWORK_COLOR = {
 // in one place so that they can be swapped, e.g. for a dark mode.
 const CANVAS_COLORS = {
   bucket: "#eee", // bucket background
-  label: "black", // table titles and bucket labels
+  label: "#212529", // table titles and bucket labels
+  labelMuted: "#6c757d", // table title details
   highlight: "black", // outline of highlighted addresses
   emptySlot: "gray", // outline of empty address slots when zoomed in
   allServiceBitsSet: "red",
@@ -348,12 +349,6 @@ function draw_background(is_zoom, state, highlight) {
   context.beginPath();
 
   for(const [tableName, tableInfo] of Object.entries(state.tables)) {
-
-    let [x, y] = tableInfo.positions[0];
-    context.fillStyle = CANVAS_COLORS.label;
-    context.font = "14px sans-serif";
-    context.fillText(`${tableName} table - ${tableInfo.buckets} buckets with ${NUM_ADDR_PER_BUCKET} address slots each`, x, y - 10);
-
     for (let bucket = 0; bucket < tableInfo.buckets; bucket++) {
       let [x, y] = tableInfo.positions[bucket * NUM_ADDR_PER_BUCKET];
       context.fillStyle = CANVAS_COLORS.bucket;
@@ -386,6 +381,54 @@ function draw_background(is_zoom, state, highlight) {
     draw_highlight(highlight, state);
   }
   context.fill();
+  context.restore();
+
+  draw_titles(state, context);
+}
+
+// Draws the table titles in the space reserved above the tables. The titles
+// move with the tables, but aren't scaled when zooming.
+function draw_titles(state, context) {
+  context.save();
+  context.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
+  context.textBaseline = "alphabetic";
+  let title_position = (tableInfo) => state.currentZoom.apply([
+    CANVAS_PADDING + tableInfo.offset[0] * state.scale,
+    CANVAS_PADDING + TITLE_SPACE + tableInfo.offset[1] * state.scale,
+  ]);
+  for (const [tableName, tableInfo] of Object.entries(state.tables)) {
+    let [x, y] = title_position(tableInfo);
+    // A title can use the space up to the next table to the right, or up to
+    // the right edge of the canvas.
+    let right = Math.max(
+      x + table_size(tableInfo)[0] * pixels_per_unit(state),
+      state.width - CANVAS_PADDING,
+    );
+    for (const other of Object.values(state.tables)) {
+      if (other.offset[1] == tableInfo.offset[1] && other.offset[0] > tableInfo.offset[0]) {
+        right = Math.min(right, title_position(other)[0] - 16);
+      }
+    }
+    let available = right - x;
+    let name = `${tableName} table`;
+    context.font = "600 13px system-ui, sans-serif";
+    let nameWidth = context.measureText(name).width;
+    context.fillStyle = CANVAS_COLORS.label;
+    context.fillText(name, x, y - 8);
+
+    // add as much detail as fits above the table
+    context.font = "13px system-ui, sans-serif";
+    for (const detail of [
+      ` · ${tableInfo.buckets} buckets with ${NUM_ADDR_PER_BUCKET} address slots each`,
+      ` · ${tableInfo.buckets} buckets × ${NUM_ADDR_PER_BUCKET} slots`,
+    ]) {
+      if (nameWidth + context.measureText(detail).width <= available) {
+        context.fillStyle = CANVAS_COLORS.labelMuted;
+        context.fillText(detail, x + nameWidth, y - 8);
+        break;
+      }
+    }
+  }
   context.restore();
 }
 
