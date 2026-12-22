@@ -339,7 +339,7 @@ function formatTooltip(addrinfo, stats) {
       <tr><td class="text-muted small px-2">mapped source AS</td><td>${ ("source_mapped_as" in addrinfo) ? addrinfo.source_mapped_as : "-"}</td></tr>
     </table>
     <hr class="m-1">
-    <span class="text-muted small">*age is relative to the newest address<span>`;
+    <span class="text-muted small">*age is relative to the newest address</span>`;
 }
 
 function services_names(services) {
