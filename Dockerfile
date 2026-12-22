@@ -5,7 +5,7 @@ RUN apk add musl-dev
 
 COPY . .
 
-RUN cargo install --locked --path proxy --target=x86_64-unknown-linux-musl
+RUN cargo install --locked --path proxy
 
 FROM alpine:3
 WORKDIR /app
