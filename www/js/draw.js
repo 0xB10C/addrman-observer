@@ -51,6 +51,10 @@ const CANVAS_THEMES = {
     allServiceBitsSet: "red",
     notAllServiceBitsSet: "white",
     searchMatch: "red",
+    // addresses in one new table slot, or in the tried table
+    oneSlot: "#ced4da",
+    // addresses in several new table slots, from 2 to 8 slots
+    multipleSlots: d3.quantize(d3.piecewise(d3.interpolateRgb, ["#fd7e14", "#d63384", "#6610f2"]), 7),
   },
   dark: {
     // the lighter counterparts of the Dark2 colors, with the same hues
@@ -63,6 +67,8 @@ const CANVAS_THEMES = {
     allServiceBitsSet: "#ff4d4d",
     notAllServiceBitsSet: "#dee2e6",
     searchMatch: "#ff4d4d",
+    oneSlot: "#495057",
+    multipleSlots: d3.quantize(d3.piecewise(d3.interpolateRgb, ["#ffc107", "#ff4d9d", "#b197fc"]), 7),
   },
 };
 
@@ -626,6 +632,7 @@ function formatTooltip(addrinfo, stats) {
       ${row("network", escapeHTML(addrinfo.network))}
       ${row("bucket", addrinfo.bucket)}
       ${row("position", addrinfo.position)}
+      ${addrinfo.table == "new" ? row("new table slots", addrinfo.slots) : ""}
       ${row("source", escapeHTML(addrinfo.source))}
       ${row("source network", escapeHTML(addrinfo.source_network))}
       ${row("mapped AS", ("mapped_as" in addrinfo) ? escapeHTML(addrinfo.mapped_as) : "-")}
@@ -656,9 +663,20 @@ function address_color(addrInfo, state, colors) {
       return addrInfo.services >= 0xFFFF0000 ? colors.allServiceBitsSet : colors.notAllServiceBitsSet;
     case "age":
       return state.ageColorScale(addrInfo.time);
+    case "new-slots":
+      return new_slots_color(addrInfo, colors);
     default:
       return "#b10c00";
   }
+}
+
+// The color of an address by the number of new table slots it's in. Tried
+// addresses get the color of addresses in one slot.
+function new_slots_color(addrInfo, colors) {
+  if (addrInfo.table != "new" || addrInfo.slots <= 1) {
+    return colors.oneSlot;
+  }
+  return colors.multipleSlots[Math.min(addrInfo.slots, colors.multipleSlots.length + 1) - 2];
 }
 
 // A legend item with a color swatch. The label is escaped, as it can come
@@ -715,6 +733,12 @@ function drawColorLegend(state) {
         ramp_legend.appendChild(newest)
         colorLegend.node().appendChild(ramp_legend)
       }
+      break;
+    case "new-slots":
+      colorLegend.html(
+        legendItem(colors.oneSlot, "1 slot", "in one new table slot, or in the tried table") +
+        colors.multipleSlots.map((color, i) => legendItem(color, i + 2, `in ${i + 2} new table slots`)).join("")
+      );
       break;
     case "all-service-bits":
       colorLegend.html(
