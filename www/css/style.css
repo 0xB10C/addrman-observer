@@ -367,6 +367,12 @@ body {
   font-weight: 600;
 }
 
+.stats-group-figure {
+  color: var(--ao-muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
 .stats-group[open] {
   padding-bottom: .5rem;
 }
