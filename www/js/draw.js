@@ -10,11 +10,20 @@ const BUCKET_PIXEL_SIZE =
   NUM_ADDR_PER_ADDR_COLUMN * ADDR_PIXEL_SIZE_AND_PADDING + BUCKET_PIXEL_PADDING;
 const NEW_BUCKETS_PER_BUCKET_ROW = 32;
 const TRIED_BUCKETS_PER_BUCKET_ROW = 16;
-const NEW_HEIGHT = BUCKET_PIXEL_SIZE * NEW_BUCKETS_PER_BUCKET_ROW;
-const TRIED_HEIGHT = BUCKET_PIXEL_SIZE * TRIED_BUCKETS_PER_BUCKET_ROW;
-
-// How far we can translate x and y outside of the addrman tables
-const D3JS_ZOOM_MAX_X_Y_TRANSLATE = 1000;
+// Space between the new and the tried table (in table units).
+const TABLE_GAP = 32;
+// Space around the tables (in CSS pixels).
+const CANVAS_PADDING = 4;
+// Space reserved above each table for its title (in CSS pixels).
+const TITLE_SPACE = 0;
+// If the tables would be drawn smaller than this when side by side, the tried
+// table is drawn below the new table instead.
+const MIN_SIDE_BY_SIDE_SCALE = 0.5;
+// The maximum zoom, as CSS pixels per table unit.
+const MAX_PIXELS_PER_UNIT = 16;
+// When zoomed in to more than this many CSS pixels per table unit, empty
+// address slots are outlined and the buckets are labeled.
+const DETAIL_PIXELS_PER_UNIT = 3;
 
 const NETWORK_COLOR = {
   ipv4: d3.schemeDark2[0],
@@ -84,32 +93,42 @@ const searchCount = d3.select("#search-count");
 const SEARCH_RING_MAX_MATCHES = 50;
 
 function new_addrman_tables() {
-  let tables = {
+  return {
     "new": {
       "table": new Array(NUM_NEW_BUCKETS * NUM_ADDR_PER_BUCKET),
       "positions": new Array(NUM_NEW_BUCKETS * NUM_ADDR_PER_BUCKET),
       "buckets": NUM_NEW_BUCKETS,
       "buckets_per_row": NEW_BUCKETS_PER_BUCKET_ROW,
-      "x_offset": 0,
+      "offset": [0, 0],
     },
     "tried": {
       "table": new Array(NUM_TRIED_BUCKETS * NUM_ADDR_PER_BUCKET),
       "positions": new Array(NUM_TRIED_BUCKETS * NUM_ADDR_PER_BUCKET),
       "buckets": NUM_TRIED_BUCKETS,
       "buckets_per_row": TRIED_BUCKETS_PER_BUCKET_ROW,
-      "x_offset": BUCKET_PIXEL_SIZE * NEW_BUCKETS_PER_BUCKET_ROW + 32,
+      "offset": [0, 0],
     },
   };
+}
 
-  for(const [_, tableInfo] of Object.entries(tables)) {
-    for (const i of tableInfo.table.keys()) {
-      let bucket = Math.floor(i / NUM_ADDR_PER_BUCKET);
-      let position = i % NUM_ADDR_PER_BUCKET;
-      let [x, y] = calc_addr_x_y(bucket, position, tableInfo.buckets_per_row);
-      tableInfo.positions[i] = [x + tableInfo.x_offset, y];
-    }
+// The width and height of a table in table units.
+function table_size(tableInfo) {
+  let rows = tableInfo.buckets / tableInfo.buckets_per_row;
+  return [
+    tableInfo.buckets_per_row * BUCKET_PIXEL_SIZE - BUCKET_PIXEL_PADDING,
+    rows * BUCKET_PIXEL_SIZE - BUCKET_PIXEL_PADDING,
+  ];
+}
+
+// Places the table at the offset and calculates the address slot positions.
+function place_table(tableInfo, offset) {
+  tableInfo.offset = offset;
+  for (const i of tableInfo.positions.keys()) {
+    let bucket = Math.floor(i / NUM_ADDR_PER_BUCKET);
+    let position = i % NUM_ADDR_PER_BUCKET;
+    let [x, y] = calc_addr_x_y(bucket, position, tableInfo.buckets_per_row);
+    tableInfo.positions[i] = [x + offset[0], y + offset[1]];
   }
-  return tables;
 }
 
 // A quadtree to find the entry under the mouse cursor.
@@ -120,80 +139,69 @@ function new_addrman_tree(state) {
     .y((d) => state.tables[d.table].positions[d.bucket * NUM_ADDR_PER_BUCKET + d.position][1]);
 }
 
-// Sets up the canvases and registers the zoom, mouse and select handlers.
-// This must only be called once. Use reset_addrman_data() to clear the
-// loaded data before loading a new addrman.
+function all_entries(state) {
+  return Object.values(state.tables).flatMap((t) => t.table.filter(Boolean));
+}
+
+// Sets up the canvases and registers the zoom, mouse, resize and select
+// handlers. This must only be called once. Use reset_addrman_data() to clear
+// the loaded data before loading a new addrman.
 function setup_addrman_view(
-  height,
+  wrapperName,
   canvasName,
   canvasHighlightName
 ) {
-  let border_width = 1 // px;
-  let width = document.getElementById("canvas_wrapper").clientWidth - border_width * 2;
+  // The main canvas for drawing the addresses. It sits above the highlight
+  // canvas and receives the mouse events.
+  let canvas = document.querySelector(canvasName);
+  canvas.style.position = "absolute";
+  canvas.style.left = "0";
+  canvas.style.top = "0";
 
-  // The main canvas for drawing buckets and addresses
-  var canvas = d3.select(canvasName);
-  canvas
-    .attr("height", height)
-    .attr("width", width)
-    .style("position", "absolute")
-    .style("left", "0")
-    .style("top", "0")
-    .style("border", `solid ${border_width}px gray`);
-  var context = canvas.node().getContext("2d");
-
-  // A highlight canvas for drawing mouse-over highlights
-  var canvasHighlight = d3.select(canvasHighlightName);
-  canvasHighlight
-    .attr("width", width)
-    .attr("height", height)
-    .style("border", `solid ${border_width}px red`);
-  var contextHighlight = canvasHighlight.node().getContext("2d");
+  // A canvas below the main canvas for drawing the buckets and mouse-over
+  // highlights.
+  let canvasHighlight = document.querySelector(canvasHighlightName);
+  canvasHighlight.style.display = "block";
 
   let state = {
+    wrapper: document.querySelector(wrapperName),
     tables: new_addrman_tables(),
     tree: null,
-    context: context,
-    contextHighlight: contextHighlight,
+    context: canvas.getContext("2d"),
+    contextHighlight: canvasHighlight.getContext("2d"),
+    zoom: null,
     currentZoom: d3.zoomIdentity,
-    height: height,
-    width: width,
+    // the size of the canvases in CSS pixels
+    width: 0,
+    height: 0,
+    // CSS pixels per table unit when not zoomed
+    scale: 1,
+    dpr: 1,
     ageColorScale: null,
     stats: null,
     searchMatches: [],
   };
   state.tree = new_addrman_tree(state);
 
-  const zoomContext = d3
+  state.zoom = d3
     .zoom()
-    .scaleExtent([0.33, 16])
-    .translateExtent([
-      [-D3JS_ZOOM_MAX_X_Y_TRANSLATE, -D3JS_ZOOM_MAX_X_Y_TRANSLATE],
-      [width+D3JS_ZOOM_MAX_X_Y_TRANSLATE, height+D3JS_ZOOM_MAX_X_Y_TRANSLATE],
-    ])
     .on("zoom", ({ transform }) => {
       state.currentZoom = transform;
       draw(true, state);
     })
-    .on("end", ({ transform }) => {
+    .on("end", () => {
       draw(false, state);
     });
+  d3.select(canvas).call(state.zoom);
 
-  // zooming on the highlight canvas as it sits above the main canvas
-  d3.select(state.context.canvas).call(zoomContext);
+  d3.select(canvas).on("mousemove", (e) => {
+    let rect = canvas.getBoundingClientRect();
+    let [x, y] = view_to_table(state, e.clientX - rect.left, e.clientY - rect.top);
 
-  // mouse over on the highlight canvas as it sits above the main canvas
-  d3.select(state.context.canvas).on("mousemove", (e) => {
-    let x =
-      (e.clientX -
-        e.target.getBoundingClientRect().left -
-        state.currentZoom.x) /
-      state.currentZoom.k;
-    let y =
-      (e.clientY - e.target.getBoundingClientRect().top - state.currentZoom.y) /
-      state.currentZoom.k;
-
-    let addrinfo = state.tree.find(x - ADDR_PIXEL_SIZE / 2, y - ADDR_PIXEL_SIZE / 2, 2);
+    // When the tables are drawn small, a CSS pixel covers more than one
+    // address slot. Search at least a pixel around the cursor.
+    let radius = Math.max(ADDR_PIXEL_SIZE, 1.5 / pixels_per_unit(state));
+    let addrinfo = state.tree.find(x - ADDR_PIXEL_SIZE / 2, y - ADDR_PIXEL_SIZE / 2, radius);
     if (addrinfo) {
       tooltip
         .transition()
@@ -212,7 +220,7 @@ function setup_addrman_view(
   });
 
   // hide the tooltip and remove the highlight when the mouse leaves the canvas
-  d3.select(state.context.canvas).on("mouseleave", () => {
+  d3.select(canvas).on("mouseleave", () => {
     tooltip.transition()
       .duration(10)
       .style("opacity", 0);
@@ -224,7 +232,102 @@ function setup_addrman_view(
     draw(false, state)
   });
 
+  fit_addrman_view(state);
+
+  // Fit the tables again when the width available to them changes.
+  let resizeTimeout = null;
+  new ResizeObserver(() => {
+    clearTimeout(resizeTimeout);
+    resizeTimeout = setTimeout(() => {
+      if (state.wrapper.clientWidth != state.width || (window.devicePixelRatio || 1) != state.dpr) {
+        fit_addrman_view(state);
+      }
+    }, 100);
+  }).observe(state.wrapper);
+
   return state;
+}
+
+// Lays the tables out to fit the width of the wrapper, sizes the canvases
+// accordingly and resets the zoom. The tables are drawn side by side, or, if
+// they'd be too small, the tried table below the new table.
+function fit_addrman_view(state) {
+  let width = state.wrapper.clientWidth;
+  if (width <= 0) {
+    return;
+  }
+  let available = width - 2 * CANVAS_PADDING;
+  let [newWidth, newHeight] = table_size(state.tables.new);
+  let [triedWidth, triedHeight] = table_size(state.tables.tried);
+
+  let scale = available / (newWidth + TABLE_GAP + triedWidth);
+  let tablesHeight;
+  place_table(state.tables.new, [0, 0]);
+  if (scale >= MIN_SIDE_BY_SIDE_SCALE) {
+    place_table(state.tables.tried, [newWidth + TABLE_GAP, 0]);
+    tablesHeight = Math.max(newHeight, triedHeight);
+  } else {
+    scale = available / Math.max(newWidth, triedWidth);
+    let triedY = newHeight + TABLE_GAP + TITLE_SPACE / scale;
+    place_table(state.tables.tried, [0, triedY]);
+    tablesHeight = triedY + triedHeight;
+  }
+
+  state.scale = scale;
+  state.width = width;
+  state.height = Math.ceil(2 * CANVAS_PADDING + TITLE_SPACE + tablesHeight * scale);
+  state.dpr = window.devicePixelRatio || 1;
+  for (const context of [state.context, state.contextHighlight]) {
+    context.canvas.width = Math.round(state.width * state.dpr);
+    context.canvas.height = Math.round(state.height * state.dpr);
+    context.canvas.style.width = state.width + "px";
+    context.canvas.style.height = state.height + "px";
+  }
+  state.wrapper.style.height = state.height + "px";
+
+  // the positions changed, so the entries need to be added to a new quadtree
+  state.tree = new_addrman_tree(state).addAll(all_entries(state));
+
+  let extent = [[0, 0], [state.width, state.height]];
+  state.zoom
+    .extent(extent)
+    .translateExtent(extent)
+    .scaleExtent([1, Math.max(1, MAX_PIXELS_PER_UNIT / scale)]);
+  state.currentZoom = d3.zoomIdentity;
+  // this also redraws the tables
+  d3.select(state.context.canvas).call(state.zoom.transform, d3.zoomIdentity);
+}
+
+// Resets the zoom so that both tables are fully visible.
+function reset_zoom(state) {
+  d3.select(state.context.canvas).call(state.zoom.transform, d3.zoomIdentity);
+}
+
+// Converts a position on the canvas (in CSS pixels) to table units.
+function view_to_table(state, x, y) {
+  let [zx, zy] = state.currentZoom.invert([x, y]);
+  return [
+    (zx - CANVAS_PADDING) / state.scale,
+    (zy - CANVAS_PADDING - TITLE_SPACE) / state.scale,
+  ];
+}
+
+// Clears the canvas and sets the transformation from table units to device
+// pixels.
+function begin_table_drawing(state, context) {
+  context.setTransform(1, 0, 0, 1, 0, 0);
+  context.clearRect(0, 0, context.canvas.width, context.canvas.height);
+  let t = state.currentZoom;
+  context.scale(state.dpr, state.dpr);
+  context.translate(t.x, t.y);
+  context.scale(t.k, t.k);
+  context.translate(CANVAS_PADDING, CANVAS_PADDING + TITLE_SPACE);
+  context.scale(state.scale, state.scale);
+}
+
+// CSS pixels per table unit at the current zoom.
+function pixels_per_unit(state) {
+  return state.scale * state.currentZoom.k;
 }
 
 // Removes all loaded entries, so a new addrman can be loaded.
@@ -239,28 +342,26 @@ function reset_addrman_data(state) {
 }
 
 function draw_background(is_zoom, state, highlight) {
-  let transform = state.currentZoom;
-  state.contextHighlight.save();
-  state.contextHighlight.clearRect(0,0, state.width, state.height);
-  state.contextHighlight.translate(transform.x, transform.y);
-  state.contextHighlight.scale(transform.k, transform.k);
-  state.contextHighlight.beginPath();
+  let context = state.contextHighlight;
+  context.save();
+  begin_table_drawing(state, context);
+  context.beginPath();
 
   for(const [tableName, tableInfo] of Object.entries(state.tables)) {
 
     let [x, y] = tableInfo.positions[0];
-    state.contextHighlight.fillStyle = CANVAS_COLORS.label;
-    state.contextHighlight.font = "14px sans-serif";
-    state.contextHighlight.fillText(`${tableName} table - ${tableInfo.buckets} buckets with ${NUM_ADDR_PER_BUCKET} address slots each`, x, y - 10);
+    context.fillStyle = CANVAS_COLORS.label;
+    context.font = "14px sans-serif";
+    context.fillText(`${tableName} table - ${tableInfo.buckets} buckets with ${NUM_ADDR_PER_BUCKET} address slots each`, x, y - 10);
 
     for (let bucket = 0; bucket < tableInfo.buckets; bucket++) {
       let [x, y] = tableInfo.positions[bucket * NUM_ADDR_PER_BUCKET];
-      state.contextHighlight.fillStyle = CANVAS_COLORS.bucket;
-      state.contextHighlight.fillRect(x - 0.5, y - 0.5, BUCKET_PIXEL_SIZE - BUCKET_PIXEL_PADDING, BUCKET_PIXEL_SIZE - BUCKET_PIXEL_PADDING);
-      if (is_zoom && transform.k > 3) {
-        state.contextHighlight.fillStyle = CANVAS_COLORS.label;
-        state.contextHighlight.font = "2px sans-serif";
-        state.contextHighlight.fillText("bucket " + bucket, x, y + 1.5);
+      context.fillStyle = CANVAS_COLORS.bucket;
+      context.fillRect(x - 0.5, y - 0.5, BUCKET_PIXEL_SIZE - BUCKET_PIXEL_PADDING, BUCKET_PIXEL_SIZE - BUCKET_PIXEL_PADDING);
+      if (is_zoom && pixels_per_unit(state) > DETAIL_PIXELS_PER_UNIT) {
+        context.fillStyle = CANVAS_COLORS.label;
+        context.font = "2px sans-serif";
+        context.fillText("bucket " + bucket, x, y + 1.5);
       }
     }
   }
@@ -272,9 +373,9 @@ function draw_background(is_zoom, state, highlight) {
     state.contextHighlight.strokeRect(x, y, ADDR_PIXEL_SIZE, ADDR_PIXEL_SIZE);
     // with few matches, draw a large zoom-independent ring so they're easy to spot
     if (state.searchMatches.length <= SEARCH_RING_MAX_MATCHES) {
-      state.contextHighlight.lineWidth = 2 / transform.k;
+      state.contextHighlight.lineWidth = 2 / pixels_per_unit(state);
       state.contextHighlight.beginPath();
-      state.contextHighlight.arc(x + ADDR_PIXEL_SIZE / 2, y + ADDR_PIXEL_SIZE / 2, 12 / transform.k, 0, 2 * Math.PI);
+      state.contextHighlight.arc(x + ADDR_PIXEL_SIZE / 2, y + ADDR_PIXEL_SIZE / 2, 12 / pixels_per_unit(state), 0, 2 * Math.PI);
       state.contextHighlight.stroke();
       state.contextHighlight.beginPath(); // don't leave the arc for the fill() below
     }
@@ -284,8 +385,8 @@ function draw_background(is_zoom, state, highlight) {
   if (highlight) {
     draw_highlight(highlight, state);
   }
-  state.contextHighlight.fill();
-  state.contextHighlight.restore();
+  context.fill();
+  context.restore();
 }
 
 function draw_highlight(addrInfo, state) {
@@ -348,36 +449,35 @@ function draw_highlight(addrInfo, state) {
 
 function draw(is_zoom, state) {
   tooltip.style("opacity", 0);
-  let transform = state.currentZoom;
-  state.context.save();
-  state.context.clearRect(0, 0, state.width, state.height);
-  state.context.translate(transform.x, transform.y);
-  state.context.scale(transform.k, transform.k);
-  state.context.beginPath();
+  let context = state.context;
+  context.save();
+  begin_table_drawing(state, context);
+  context.beginPath();
 
   draw_background(is_zoom, state);
 
   if (!is_zoom) {
+    let detail = pixels_per_unit(state) > DETAIL_PIXELS_PER_UNIT;
     for(const [_, tableInfo] of Object.entries(state.tables)) {
       let position = 0;
       for (const addrInfo of tableInfo.table) {
         let [x, y] = tableInfo.positions[position];
         if (addrInfo === undefined) {
-          if (transform.k > 3) {
-            state.context.strokeStyle = CANVAS_COLORS.emptySlot;
-            state.context.lineWidth = 0.1;
-            state.context.strokeRect(x, y, ADDR_PIXEL_SIZE, ADDR_PIXEL_SIZE);
+          if (detail) {
+            context.strokeStyle = CANVAS_COLORS.emptySlot;
+            context.lineWidth = 0.1;
+            context.strokeRect(x, y, ADDR_PIXEL_SIZE, ADDR_PIXEL_SIZE);
           }
         } else {
-          state.context.fillStyle = address_color(addrInfo, state);
-          state.context.fillRect(x, y, ADDR_PIXEL_SIZE, ADDR_PIXEL_SIZE); // x, y, width and height
+          context.fillStyle = address_color(addrInfo, state);
+          context.fillRect(x, y, ADDR_PIXEL_SIZE, ADDR_PIXEL_SIZE); // x, y, width and height
         }
         position++;
       }
     }
   }
-  state.context.fill();
-  state.context.restore();
+  context.fill();
+  context.restore();
 }
 
 // Escapes a value for use in HTML. The addrman data can be loaded from an
