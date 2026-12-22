@@ -119,7 +119,6 @@ function init_addrman_tables(
     .style("position", "absolute")
     .style("left", "0")
     .style("top", "0")
-    .style("z-layer:", "99")
     .style("border", `solid ${border_width}px gray`);
   var context = canvas.node().getContext("2d");
 
