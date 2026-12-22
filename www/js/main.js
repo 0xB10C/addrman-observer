@@ -57,6 +57,7 @@ function loadGetRawAddrmanJSON(json) {
   processGetRawAddrman(JSON.parse(json));
   loadedGetRawAddrmanJSON = json;
   document.getElementById("download").disabled = false;
+  document.getElementById("empty-state").classList.add("d-none");
 }
 
 function setLoading(loading) {

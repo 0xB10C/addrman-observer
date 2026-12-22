@@ -302,6 +302,31 @@ div#tooltip {
   }
 }
 
+.empty-state {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: var(--ao-overlay-bg);
+  pointer-events: none;
+}
+
+.empty-state-message {
+  max-width: 26rem;
+  text-align: center;
+  font-size: .875rem;
+  color: var(--ao-muted);
+}
+
+.empty-state-title {
+  margin-bottom: .25rem;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--bs-body-color);
+}
+
 .drop-overlay {
   position: fixed;
   inset: 0;
