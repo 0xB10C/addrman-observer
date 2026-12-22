@@ -115,27 +115,32 @@ document.getElementById("url-form").addEventListener("submit", function (e) {
   loadFromURL(url);
 });
 
+function loadFromFile(file) {
+  console.log("loading getrawaddrman from file", file.name);
+  let fr = new FileReader();
+  fr.onload = function (e) {
+    try {
+      loadGetRawAddrmanJSON(e.target.result);
+    } catch (err) {
+      showLoadError(err);
+    } finally {
+      setLoading(false);
+    }
+  };
+  fr.onerror = function () {
+    showLoadError(fr.error);
+    setLoading(false);
+  };
+  setLoading(true);
+  fr.readAsText(file);
+}
+
 document.getElementById('selectFiles').addEventListener('change', function(e) {
   if (e.target.files[0]) {
-    var fr = new FileReader();
-    fr.onload = function (e) {
-      try {
-        loadGetRawAddrmanJSON(e.target.result);
-      } catch (err) {
-        showLoadError(err);
-      } finally {
-        setLoading(false);
-      }
-    };
-    fr.onerror = function () {
-      showLoadError(fr.error);
-      setLoading(false);
-    };
-    var files = document.getElementById("selectFiles").files;
-
-    setLoading(true);
-    fr.readAsText(files.item(0));
+    loadFromFile(e.target.files[0]);
   }
+  // allows choosing the same file again
+  e.target.value = "";
 });
 
 window.onload = (event) => {
