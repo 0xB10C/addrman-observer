@@ -446,4 +446,24 @@ mod tests {
         let err = parse_config("this is not valid toml {{{").unwrap_err();
         assert!(matches!(err, ConfigError::TomlError(_)));
     }
+
+    // The node is logged on errors, so its Display must not contain the
+    // RPC password.
+    #[test]
+    fn test_toml_node_display_hides_password() {
+        let toml_node = TomlNode {
+            id: 7,
+            name: String::from("alice"),
+            rpc_host: String::from("10.0.0.1"),
+            rpc_port: 8332,
+            rpc_cookie_file: None,
+            rpc_user: Some(String::from("user")),
+            rpc_password: Some(String::from("hunter2")),
+        };
+        let display = toml_node.to_string();
+        for detail in ["7", "alice", "10.0.0.1", "8332", "user"] {
+            assert!(display.contains(detail), "{} in {}", detail, display);
+        }
+        assert!(!display.contains("hunter2"));
+    }
 }
