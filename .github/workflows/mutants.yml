@@ -1,0 +1,33 @@
+name: Mutation testing (proxy)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ master ]
+  pull_request:
+    branches: [ master ]
+
+env:
+  CARGO_TERM_COLOR: always
+
+defaults:
+  run:
+    working-directory: proxy
+
+jobs:
+  mutants:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v7
+    - uses: taiki-e/install-action@v2
+      with:
+        tool: cargo-mutants
+    - name: Run cargo mutants
+      # Fails if a mutant is missed or times out.
+      run: cargo mutants --all-features
+    - name: Upload mutants.out
+      if: always()
+      uses: actions/upload-artifact@v7
+      with:
+        name: mutants.out
+        path: proxy/mutants.out
