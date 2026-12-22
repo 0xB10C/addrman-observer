@@ -10,7 +10,11 @@ use warp::http::{Response, StatusCode};
 use warp::hyper::body::Bytes;
 use warp::Filter;
 
+/// A getrawaddrman response of a node with the asmap option set.
 pub const GETRAWADDRMAN_FIXTURE: &str = include_str!("../fixtures/getrawaddrman.json");
+/// A getrawaddrman response of a node without the asmap option set.
+pub const GETRAWADDRMAN_NO_ASMAP_FIXTURE: &str =
+    include_str!("../fixtures/getrawaddrman_no_asmap.json");
 
 /// How the mock Bitcoin Core RPC server answers a request.
 #[derive(Clone)]

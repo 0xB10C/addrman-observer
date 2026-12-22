@@ -218,3 +218,18 @@ async fn test_cookie_file_removed() {
     let response = warp::test::request().path("/0").reply(&routes).await;
     assert_eq!(response.status(), StatusCode::OK);
 }
+
+// Without asmap, Bitcoin Core leaves out the mapped_as and source_mapped_as
+// fields. The proxy must not add them as null.
+#[tokio::test(flavor = "multi_thread")]
+async fn test_getrawaddrman_without_asmap() {
+    let fixture: Value = serde_json::from_str(GETRAWADDRMAN_NO_ASMAP_FIXTURE).unwrap();
+    let bitcoind = MockBitcoind::spawn(MockReply::Result(fixture.clone())).await;
+    let config = parse_config(&config_toml("/nonexistent", bitcoind.addr, USERPASS_AUTH)).unwrap();
+    let routes = proxy::routes(config);
+
+    let response = warp::test::request().path("/0").reply(&routes).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let addrman: Value = serde_json::from_str(&gunzip(response.body())).unwrap();
+    assert_eq!(addrman, fixture);
+}
