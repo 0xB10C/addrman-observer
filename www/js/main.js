@@ -39,12 +39,22 @@ function processGetRawAddrman(addrman) {
   draw(false, state);
 }
 
+// The JSON text of the currently loaded getrawaddrman RPC response. This is
+// kept as text as JSON.parse() can't represent all uint64 service flags
+// exactly and processGetRawAddrman() adds fields to the entries.
+let loadedGetRawAddrmanJSON = null;
+
+function loadGetRawAddrmanJSON(json) {
+  processGetRawAddrman(JSON.parse(json));
+  loadedGetRawAddrmanJSON = json;
+}
+
 function loadFromURL(url) {
   console.log("loading getrawaddrman from ", url);
   fetch(url)
-    .then((res) => res.json())
-    .then((getrawaddrman) => {
-      processGetRawAddrman(getrawaddrman);
+    .then((res) => res.text())
+    .then((json) => {
+      loadGetRawAddrmanJSON(json);
     })
     .catch((err) => {
       throw err;
@@ -60,8 +70,7 @@ document.getElementById('selectFiles').addEventListener('change', function(e) {
   if (e.target.files[0]) {
     var fr = new FileReader();
     fr.onload = function (e) {
-      let getrawaddrman = JSON.parse(e.target.result);
-      processGetRawAddrman(getrawaddrman);
+      loadGetRawAddrmanJSON(e.target.result);
     };
     var files = document.getElementById("selectFiles").files;
 
