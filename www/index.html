@@ -41,6 +41,7 @@
           title="Load a mainnet sample addrman with IPv4 and IPv6 addresses">Load sample (14 MB)</button>
         <button class="btn btn-sm btn-outline-secondary" type="button" id="download" disabled>Download JSON</button>
       </div>
+      <p class="load-hint">You can also drop a JSON file anywhere on the page.</p>
     </section>
 
     <section class="panel rail-section" aria-labelledby="display-title">
@@ -88,6 +89,10 @@
       </div>
     </section>
   </main>
+
+  <div id="drop-overlay" class="drop-overlay" aria-hidden="true">
+    <div class="drop-overlay-message">Drop the getrawaddrman JSON file to load it</div>
+  </div>
 
   <div id="tooltip"></div>
 

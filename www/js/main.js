@@ -143,6 +143,59 @@ document.getElementById('selectFiles').addEventListener('change', function(e) {
   e.target.value = "";
 });
 
+// Load a JSON file dropped anywhere on the page. While a file is dragged over
+// the page, an overlay is shown. The overlay ignores pointer events, so the
+// drag events are counted on the elements below it.
+const dropOverlay = document.getElementById("drop-overlay");
+let dragDepth = 0;
+
+function isFileDrag(e) {
+  return e.dataTransfer && Array.from(e.dataTransfer.types).includes("Files");
+}
+
+function showDropOverlay(show) {
+  dropOverlay.classList.toggle("show", show);
+}
+
+document.addEventListener("dragenter", (e) => {
+  if (!isFileDrag(e)) {
+    return;
+  }
+  e.preventDefault();
+  dragDepth++;
+  showDropOverlay(true);
+});
+
+document.addEventListener("dragover", (e) => {
+  if (!isFileDrag(e)) {
+    return;
+  }
+  e.preventDefault();
+  e.dataTransfer.dropEffect = "copy";
+});
+
+document.addEventListener("dragleave", (e) => {
+  if (!isFileDrag(e)) {
+    return;
+  }
+  dragDepth = Math.max(0, dragDepth - 1);
+  if (dragDepth == 0) {
+    showDropOverlay(false);
+  }
+});
+
+document.addEventListener("drop", (e) => {
+  if (!isFileDrag(e)) {
+    return;
+  }
+  e.preventDefault();
+  dragDepth = 0;
+  showDropOverlay(false);
+  if (e.dataTransfer.files.length > 0) {
+    loadFromFile(e.dataTransfer.files[0]);
+  }
+});
+
 window.onload = (event) => {
 
   const searchParams = new URLSearchParams(window.location.search);
