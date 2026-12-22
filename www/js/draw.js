@@ -323,21 +323,32 @@ function draw(is_zoom, state) {
   state.context.restore();
 }
 
+// Escapes a value for use in HTML. The addrman data can be loaded from an
+// arbitrary URL, so values from it must never be interpreted as HTML.
+function escapeHTML(value) {
+  return String(value)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 function formatTooltip(addrinfo, stats) {
   return `
     <table>
-      <tr><td class="text-muted small px-2">address</td><td>${addrinfo.address}</td></tr>
-      <tr><td class="text-muted small px-2">port</td><td>${addrinfo.port}</td></tr>
-      <tr><td class="text-muted small px-2">services</td><td>${addrinfo.services} (${services_names(addrinfo.services)})</td></tr>
+      <tr><td class="text-muted small px-2">address</td><td>${escapeHTML(addrinfo.address)}</td></tr>
+      <tr><td class="text-muted small px-2">port</td><td>${escapeHTML(addrinfo.port)}</td></tr>
+      <tr><td class="text-muted small px-2">services</td><td>${escapeHTML(addrinfo.services)} (${services_names(addrinfo.services)})</td></tr>
       <tr><td class="text-muted small px-2">time</td><td>${new Date(addrinfo.time*1000).toLocaleString()}</td></tr>
       <tr><td class="text-muted small px-2">relative age*</td><td>${Math.floor((stats.maxNTime - addrinfo.time)).toDDHHMMSS()}</td></tr>
-      <tr><td class="text-muted small px-2">network</td><td>${addrinfo.network}</td></tr>
+      <tr><td class="text-muted small px-2">network</td><td>${escapeHTML(addrinfo.network)}</td></tr>
       <tr><td class="text-muted small px-2">bucket</td><td>${addrinfo.bucket}</td></tr>
       <tr><td class="text-muted small px-2">position</td><td>${addrinfo.position}</td></tr>
-      <tr><td class="text-muted small px-2">source</td><td>${addrinfo.source}</td></tr>
-      <tr><td class="text-muted small px-2">source network</td><td>${addrinfo.source_network}</td></tr>
-      <tr><td class="text-muted small px-2">mapped AS</td><td>${ ("mapped_as" in addrinfo) ? addrinfo.mapped_as : "-" }</td></tr>
-      <tr><td class="text-muted small px-2">mapped source AS</td><td>${ ("source_mapped_as" in addrinfo) ? addrinfo.source_mapped_as : "-"}</td></tr>
+      <tr><td class="text-muted small px-2">source</td><td>${escapeHTML(addrinfo.source)}</td></tr>
+      <tr><td class="text-muted small px-2">source network</td><td>${escapeHTML(addrinfo.source_network)}</td></tr>
+      <tr><td class="text-muted small px-2">mapped AS</td><td>${ ("mapped_as" in addrinfo) ? escapeHTML(addrinfo.mapped_as) : "-" }</td></tr>
+      <tr><td class="text-muted small px-2">mapped source AS</td><td>${ ("source_mapped_as" in addrinfo) ? escapeHTML(addrinfo.source_mapped_as) : "-"}</td></tr>
     </table>
     <hr class="m-1">
     <span class="text-muted small">*age is relative to the newest address<span>`;
@@ -375,11 +386,11 @@ function drawColorLegend(state) {
   switch (colorSelect.node().value) {
     case "network":
       let possible_networks = Array.from(new Set(state.tables.new.table.filter(Boolean).map(a => a.network).concat(state.tables.tried.table.filter(Boolean).map(a => a.network))))
-      colorLegend.html(possible_networks.map((k) => `<span style="color:${NETWORK_COLOR[k]}">■</span> ${k}&nbsp;&nbsp;`).join("  "));
+      colorLegend.html(possible_networks.map((k) => `<span style="color:${NETWORK_COLOR[k]}">■</span> ${escapeHTML(k)}&nbsp;&nbsp;`).join("  "));
       break;
     case "source_network":
       let possible_source_networks = Array.from(new Set(state.tables.new.table.filter(Boolean).map(a => a.source_network).concat(state.tables.tried.table.filter(Boolean).map(a => a.source_network))))
-      colorLegend.html(possible_source_networks.map((k) => `<span style="color:${NETWORK_COLOR[k]}">■</span> ${k}&nbsp;&nbsp;`).join("  "));
+      colorLegend.html(possible_source_networks.map((k) => `<span style="color:${NETWORK_COLOR[k]}">■</span> ${escapeHTML(k)}&nbsp;&nbsp;`).join("  "));
       break;
     case "services":
       // Object with service flag counts across both tables (e.g. {1033: 630, 1036: 5, 1037: 156, ..})
@@ -398,7 +409,7 @@ function drawColorLegend(state) {
 
       colorLegend.html(
         Object.keys(SERVICE_COLORS).map((services) =>
-            `<span style="color:${SERVICE_COLORS[services]}">■</span> ${services}&nbsp;&nbsp;`
+            `<span style="color:${SERVICE_COLORS[services]}">■</span> ${escapeHTML(services)}&nbsp;&nbsp;`
         ).concat(`<span style="color: ${d3.schemeTableau10[9]}">■</span> other&nbsp;&nbsp;`).join("  ")
       );
       break;
