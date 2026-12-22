@@ -340,6 +340,17 @@ body {
   color: var(--ao-muted);
 }
 
+.stats-table tfoot td {
+  font-weight: 600;
+}
+
+.stats-note {
+  display: block;
+  font-size: .75rem;
+  font-weight: 400;
+  color: var(--ao-muted);
+}
+
 /* in one column on medium screens, show the statistics tables side by side */
 @media (min-width: 576px) and (max-width: 991.98px) {
   .stats {

@@ -322,13 +322,22 @@ function formatPercent(count, total) {
 function drawEntryStats(container, stats) {
   // The first column is a name, the others are numbers.
   let alignClass = (_, i) => i > 0 ? "text-end" : null;
-  let addTable = (caption, header, rows) => {
+  // The optional note is shown below the caption, and the optional footer
+  // rows below the other rows, e.g. for totals.
+  let addTable = (caption, header, rows, { footer = [], note = null } = {}) => {
     let table = container.append("table").attr("class", "table table-sm stats-table caption-top");
-    table.append("caption").text(caption);
+    let captionElement = table.append("caption").text(caption);
+    if (note) {
+      captionElement.append("span").attr("class", "stats-note").text(note);
+    }
     table.append("thead").append("tr").selectAll("th").data(header).join("th")
       .attr("scope", "col").attr("class", alignClass).text((d) => d);
-    table.append("tbody").selectAll("tr").data(rows).join("tr")
-      .selectAll("td").data((d) => d).join("td").attr("class", alignClass).text((d) => d);
+    for (const [section, sectionRows] of [["tbody", rows], ["tfoot", footer]]) {
+      if (sectionRows.length > 0) {
+        table.append(section).selectAll("tr").data(sectionRows).join("tr")
+          .selectAll("td").data((d) => d).join("td").attr("class", alignClass).text((d) => d);
+      }
+    }
   };
 
   addTable(
