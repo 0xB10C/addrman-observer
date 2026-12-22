@@ -26,6 +26,13 @@ function processGetRawAddrman(addrman) {
       entry["bucket"] = parseInt(bucket_position.split("/")[0]);
       entry["position"] = parseInt(bucket_position.split("/")[1]);
       entry["table"] = table_name;
+      // Without asmap, mapped_as and source_mapped_as can be null. Treat them
+      // as absent so they aren't shown or matched as an AS.
+      for (const key of ["mapped_as", "source_mapped_as"]) {
+        if (entry[key] === null) {
+          delete entry[key];
+        }
+      }
       state.tables[table_name].table[entry.bucket * 64 + entry.position] = entry;
       state.tree.add(entry);
       stats.maxNTime = Math.max(stats.maxNTime, entry.time)
