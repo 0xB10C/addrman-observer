@@ -284,12 +284,23 @@ function formatStats(stats) {
   </dl>`;
 }
 
-// Counts the addrman entries per table, per network, and with each of the
-// known service flags set (for all entries and for IPv4 and IPv6 entries).
+// The key of an address in a table. Like Bitcoin Core's addrman, which keys
+// its entries by address and port, the same address with another port is
+// another address.
+function addressKey(entry) {
+  return `${entry.address} ${entry.port}`;
+}
+
+// Counts the addrman entries per table and with each of the known service
+// flags set (for all entries and for IPv4 and IPv6 entries), and the unique
+// addresses per network and table. An address can be in up to 8 new table
+// slots, but is counted once per network, like getaddrmaninfo does.
 function calcEntryStats(tables) {
   let stats = {
     tables: [],
+    // network -> { new, tried } unique addresses
     networks: new Map(),
+    addresses: { new: 0, tried: 0 },
     services: Object.keys(SERVICES_NAME).map((flag) => ({ flag: flag, all: 0, clearnet: 0 })),
     entries: 0,
     clearnetEntries: 0,
@@ -297,11 +308,20 @@ function calcEntryStats(tables) {
   for (const [tableName, tableInfo] of Object.entries(tables)) {
     let entries = tableInfo.table.filter(Boolean);
     stats.tables.push({ name: tableName, entries: entries.length, slots: tableInfo.table.length });
+    let seen = new Set();
     for (const entry of entries) {
       let clearnet = entry.network == "ipv4" || entry.network == "ipv6";
       stats.entries++;
       stats.clearnetEntries += clearnet;
-      stats.networks.set(entry.network, (stats.networks.get(entry.network) || 0) + 1);
+      let key = addressKey(entry);
+      if (!seen.has(key)) {
+        seen.add(key);
+        if (!stats.networks.has(entry.network)) {
+          stats.networks.set(entry.network, { new: 0, tried: 0 });
+        }
+        stats.networks.get(entry.network)[tableName]++;
+        stats.addresses[tableName]++;
+      }
       for (const service of stats.services) {
         if (entry.services & service.flag) {
           service.all++;
@@ -346,11 +366,15 @@ function drawEntryStats(container, stats) {
     stats.tables.map((t) => [t.name, t.entries, t.slots, formatPercent(t.entries, t.slots)]),
   );
   addTable(
-    "Entries by network",
-    ["network", "entries", "share"],
+    "Unique addresses by network",
+    ["network", "new", "tried", "total"],
     Array.from(stats.networks)
-      .sort((a, b) => b[1] - a[1])
-      .map(([network, count]) => [network, count, formatPercent(count, stats.entries)]),
+      .map(([network, count]) => [network, count.new, count.tried, count.new + count.tried])
+      .sort((a, b) => b[3] - a[3]),
+    {
+      footer: [["all", stats.addresses.new, stats.addresses.tried, stats.addresses.new + stats.addresses.tried]],
+      note: "An address (and port) in several new table slots is counted once, like getaddrmaninfo does.",
+    },
   );
   addTable(
     "Entries with service flag set",
