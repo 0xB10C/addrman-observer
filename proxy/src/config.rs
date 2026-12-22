@@ -290,6 +290,16 @@ mod tests {
         assert_eq!(err, ConfigError::NodeNameTooLong);
     }
 
+    // A node name of exactly MAX_NAME_LENGTH is accepted.
+    #[test]
+    fn test_parse_name_max_length() {
+        let name = "a".repeat(MAX_NAME_LENGTH);
+        let toml = valid_userpass_toml().replace("\"alice\"", &format!("\"{}\"", name));
+
+        let config = parse_config(&toml).unwrap();
+        assert!(config.nodes.contains_key(&name));
+    }
+
     // Node with neither cookie nor user/pass is rejected.
     #[test]
     fn test_parse_no_auth() {
