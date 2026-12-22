@@ -1,12 +1,10 @@
 const statsTable = d3.select("#stats");
 
 const state = setup_addrman_view(
-  NEW_HEIGHT,
+  "#canvas_wrapper",
   "#canvas",
   "#canvas_highlight",
 );
-
-draw(false, state);
 
 function processGetRawAddrman(addrman) {
   reset_addrman_data(state);
