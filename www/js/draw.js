@@ -25,29 +25,41 @@ const MAX_PIXELS_PER_UNIT = 16;
 // address slots are outlined and the buckets are labeled.
 const DETAIL_PIXELS_PER_UNIT = 3;
 
-const NETWORK_COLOR = {
-  ipv4: d3.schemeDark2[0],
-  ipv6: d3.schemeDark2[1],
-  onion: d3.schemeDark2[2],
-  i2p: d3.schemeDark2[3],
-  cjdns: d3.schemeDark2[5],
-  internal: d3.schemeDark2[4],
-  not_publicly_routable: d3.schemeDark2[4],
-  unknown: d3.schemeDark2[6],
+// The address colors by network, in the order of the given color scheme.
+function network_colors(scheme) {
+  return {
+    ipv4: scheme[0],
+    ipv6: scheme[1],
+    onion: scheme[2],
+    i2p: scheme[3],
+    cjdns: scheme[5],
+    internal: scheme[4],
+    not_publicly_routable: scheme[4],
+    unknown: scheme[6],
+  };
+}
+
+// Colors used when drawing on the canvas, per Bootstrap color theme.
+const CANVAS_THEMES = {
+  light: {
+    network: network_colors(d3.schemeDark2),
+    bucket: "#eee", // bucket background
+    label: "#212529", // table titles and bucket labels
+    labelMuted: "#6c757d", // table title details
+    highlight: "black", // outline of highlighted addresses
+    emptySlot: "gray", // outline of empty address slots when zoomed in
+    allServiceBitsSet: "red",
+    notAllServiceBitsSet: "white",
+    searchMatch: "red",
+  },
 };
 
-// Colors used when drawing on the canvas, apart from the address colors. Kept
-// in one place so that they can be swapped, e.g. for a dark mode.
-const CANVAS_COLORS = {
-  bucket: "#eee", // bucket background
-  label: "#212529", // table titles and bucket labels
-  labelMuted: "#6c757d", // table title details
-  highlight: "black", // outline of highlighted addresses
-  emptySlot: "gray", // outline of empty address slots when zoomed in
-  allServiceBitsSet: "red",
-  notAllServiceBitsSet: "white",
-  searchMatch: "red",
-};
+// The canvas colors for the current color theme, as set by the data-bs-theme
+// attribute of the <html> element.
+function canvas_colors() {
+  let theme = document.documentElement.getAttribute("data-bs-theme");
+  return CANVAS_THEMES[theme] || CANVAS_THEMES.light;
+}
 
 // defines colors for frequently used services. This is set in the colorSelect
 // EventListener
@@ -334,6 +346,7 @@ function reset_addrman_data(state) {
 
 function draw_background(is_zoom, state, highlight) {
   let context = state.contextHighlight;
+  let colors = canvas_colors();
   context.save();
   begin_table_drawing(state, context);
   context.beginPath();
@@ -341,10 +354,10 @@ function draw_background(is_zoom, state, highlight) {
   for(const [tableName, tableInfo] of Object.entries(state.tables)) {
     for (let bucket = 0; bucket < tableInfo.buckets; bucket++) {
       let [x, y] = tableInfo.positions[bucket * NUM_ADDR_PER_BUCKET];
-      context.fillStyle = CANVAS_COLORS.bucket;
+      context.fillStyle = colors.bucket;
       context.fillRect(x - 0.5, y - 0.5, BUCKET_PIXEL_SIZE - BUCKET_PIXEL_PADDING, BUCKET_PIXEL_SIZE - BUCKET_PIXEL_PADDING);
       if (is_zoom && pixels_per_unit(state) > DETAIL_PIXELS_PER_UNIT) {
-        context.fillStyle = CANVAS_COLORS.label;
+        context.fillStyle = colors.label;
         context.font = "2px sans-serif";
         context.fillText("bucket " + bucket, x, y + 1.5);
       }
@@ -353,7 +366,7 @@ function draw_background(is_zoom, state, highlight) {
 
   for (const addrInfo of state.searchMatches) {
     let [x, y] = state.tables[addrInfo.table].positions[addrInfo.bucket * NUM_ADDR_PER_BUCKET + addrInfo.position];
-    state.contextHighlight.strokeStyle = CANVAS_COLORS.searchMatch;
+    state.contextHighlight.strokeStyle = colors.searchMatch;
     state.contextHighlight.lineWidth = 1;
     state.contextHighlight.strokeRect(x, y, ADDR_PIXEL_SIZE, ADDR_PIXEL_SIZE);
     // with few matches, draw a large zoom-independent ring so they're easy to spot
@@ -368,7 +381,7 @@ function draw_background(is_zoom, state, highlight) {
   // drawn after the search matches, so that the mouse-over highlight stays
   // visible on a matched address
   if (highlight) {
-    draw_highlight(highlight, state);
+    draw_highlight(highlight, state, colors);
   }
   context.fill();
   context.restore();
@@ -379,6 +392,7 @@ function draw_background(is_zoom, state, highlight) {
 // Draws the table titles in the space reserved above the tables. The titles
 // move with the tables, but aren't scaled when zooming.
 function draw_titles(state, context) {
+  let colors = canvas_colors();
   context.save();
   context.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
   context.textBaseline = "alphabetic";
@@ -403,7 +417,7 @@ function draw_titles(state, context) {
     let name = `${tableName} table`;
     context.font = "600 13px system-ui, sans-serif";
     let nameWidth = context.measureText(name).width;
-    context.fillStyle = CANVAS_COLORS.label;
+    context.fillStyle = colors.label;
     context.fillText(name, x, y - 8);
 
     // add as much detail as fits above the table
@@ -413,7 +427,7 @@ function draw_titles(state, context) {
       ` · ${tableInfo.buckets} buckets × ${NUM_ADDR_PER_BUCKET} slots`,
     ]) {
       if (nameWidth + context.measureText(detail).width <= available) {
-        context.fillStyle = CANVAS_COLORS.labelMuted;
+        context.fillStyle = colors.labelMuted;
         context.fillText(detail, x + nameWidth, y - 8);
         break;
       }
@@ -422,7 +436,7 @@ function draw_titles(state, context) {
   context.restore();
 }
 
-function draw_highlight(addrInfo, state) {
+function draw_highlight(addrInfo, state, colors) {
   for(const [_, tableInfo] of Object.entries(state.tables)) {
     let addrToHighlight = [];
     switch (highlightSelect.node().value) {
@@ -473,7 +487,7 @@ function draw_highlight(addrInfo, state) {
         tableInfo.positions[
           addrInfo.bucket * NUM_ADDR_PER_BUCKET + addrInfo.position
         ];
-      state.contextHighlight.strokeStyle = CANVAS_COLORS.highlight;
+      state.contextHighlight.strokeStyle = colors.highlight;
       state.contextHighlight.lineWidth = 1;
       state.contextHighlight.strokeRect(x, y, ADDR_PIXEL_SIZE, ADDR_PIXEL_SIZE);
     }
@@ -490,6 +504,7 @@ function draw(is_zoom, state) {
   draw_background(is_zoom, state);
 
   if (!is_zoom) {
+    let colors = canvas_colors();
     let detail = pixels_per_unit(state) > DETAIL_PIXELS_PER_UNIT;
     for(const [_, tableInfo] of Object.entries(state.tables)) {
       let position = 0;
@@ -497,12 +512,12 @@ function draw(is_zoom, state) {
         let [x, y] = tableInfo.positions[position];
         if (addrInfo === undefined) {
           if (detail) {
-            context.strokeStyle = CANVAS_COLORS.emptySlot;
+            context.strokeStyle = colors.emptySlot;
             context.lineWidth = 0.1;
             context.strokeRect(x, y, ADDR_PIXEL_SIZE, ADDR_PIXEL_SIZE);
           }
         } else {
-          context.fillStyle = address_color(addrInfo, state);
+          context.fillStyle = address_color(addrInfo, state, colors);
           context.fillRect(x, y, ADDR_PIXEL_SIZE, ADDR_PIXEL_SIZE); // x, y, width and height
         }
         position++;
@@ -610,16 +625,16 @@ function services_names(services) {
   return service_names.join(", ")
 }
 
-function address_color(addrInfo, state) {
+function address_color(addrInfo, state, colors) {
   switch (colorSelect.node().value) {
     case "network":
-      return NETWORK_COLOR[addrInfo.network];
+      return colors.network[addrInfo.network];
     case "source_network":
-      return NETWORK_COLOR[addrInfo.source_network];
+      return colors.network[addrInfo.source_network];
     case "services":
       return SERVICE_COLORS.hasOwnProperty(addrInfo.services)? SERVICE_COLORS[addrInfo.services]: d3.schemeTableau10[9];
     case "all-service-bits":
-      return addrInfo.services >= 0xFFFF0000 ? CANVAS_COLORS.allServiceBitsSet : CANVAS_COLORS.notAllServiceBitsSet;
+      return addrInfo.services >= 0xFFFF0000 ? colors.allServiceBitsSet : colors.notAllServiceBitsSet;
     case "age":
       return state.ageColorScale(addrInfo.time);
     default:
@@ -635,15 +650,16 @@ function legendItem(color, label, title) {
 }
 
 function drawColorLegend(state) {
+  let colors = canvas_colors();
   colorLegend.node().innerHTML = '';
   switch (colorSelect.node().value) {
     case "network":
       let possible_networks = Array.from(new Set(state.tables.new.table.filter(Boolean).map(a => a.network).concat(state.tables.tried.table.filter(Boolean).map(a => a.network))))
-      colorLegend.html(possible_networks.map((k) => legendItem(NETWORK_COLOR[k], k)).join(""));
+      colorLegend.html(possible_networks.map((k) => legendItem(colors.network[k], k)).join(""));
       break;
     case "source_network":
       let possible_source_networks = Array.from(new Set(state.tables.new.table.filter(Boolean).map(a => a.source_network).concat(state.tables.tried.table.filter(Boolean).map(a => a.source_network))))
-      colorLegend.html(possible_source_networks.map((k) => legendItem(NETWORK_COLOR[k], k)).join(""));
+      colorLegend.html(possible_source_networks.map((k) => legendItem(colors.network[k], k)).join(""));
       break;
     case "services":
       // Object with service flag counts across both tables (e.g. {1033: 630, 1036: 5, 1037: 156, ..})
@@ -683,8 +699,8 @@ function drawColorLegend(state) {
       break;
     case "all-service-bits":
       colorLegend.html(
-        legendItem(CANVAS_COLORS.allServiceBitsSet, "all service bits set") +
-        legendItem(CANVAS_COLORS.notAllServiceBitsSet, "other")
+        legendItem(colors.allServiceBitsSet, "all service bits set") +
+        legendItem(colors.notAllServiceBitsSet, "other")
       );
       break;
     default:
