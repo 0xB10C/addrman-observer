@@ -6,6 +6,10 @@
   --ao-panel-bg: var(--bs-body-bg);
   --ao-panel-border: var(--bs-border-color-translucent);
   --ao-muted: var(--bs-secondary-color);
+  --ao-overlay-bg: rgba(var(--bs-body-bg-rgb), .85);
+  --ao-drop-bg: rgba(var(--bs-primary-rgb), .06);
+  --ao-drop-border: var(--bs-primary);
+  --ao-drop-color: var(--bs-primary-text-emphasis);
 }
 
 html {
@@ -144,6 +148,12 @@ body {
   font-size: .875rem;
 }
 
+.load-hint {
+  margin: .5rem 0 0;
+  font-size: .8125rem;
+  color: var(--ao-muted);
+}
+
 .display-field + .display-field {
   margin-top: 1rem;
 }
@@ -277,4 +287,33 @@ div#tooltip {
   .stats > :is(.stats-times, .stats-empty) {
     grid-column: 1 / -1;
   }
+}
+
+.drop-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1080;
+  display: none;
+  padding: 1.5rem;
+  background: var(--ao-overlay-bg);
+  pointer-events: none;
+}
+
+.drop-overlay.show {
+  display: flex;
+}
+
+.drop-overlay-message {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  text-align: center;
+  border: 2px dashed var(--ao-drop-border);
+  border-radius: var(--bs-border-radius-xl);
+  background: var(--ao-drop-bg);
+  color: var(--ao-drop-color);
+  font-size: 1.25rem;
+  font-weight: 500;
 }
