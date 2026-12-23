@@ -381,6 +381,27 @@ function getMappedASAddress(address, network) {
   }
 }
 
+// The IPv4 address of an address as a number, e.g. 0x01020304 for 1.2.3.4:
+// of IPv4 addresses, also unroutable ones, and the linked IPv4 address of
+// IPv6 addresses with one (6to4, Teredo, NAT64 and SIIT), which Bitcoin Core
+// groups like IPv4 addresses. Returns null for the other addresses and the
+// addresses that can't be parsed.
+function getIPv4(address, network) {
+  let a = parseAddress(address, network);
+  if (!a) {
+    return null;
+  }
+  let bytes;
+  if (netAddr.isIPv4(a)) {
+    bytes = a.addr;
+  } else if (netAddr.hasLinkedIPv4(a)) {
+    bytes = netAddr.getLinkedIPv4(a);
+  } else {
+    return null;
+  }
+  return ((bytes[0] << 24) | (bytes[1] << 16) | (bytes[2] << 8) | bytes[3]) >>> 0;
+}
+
 // Formats an IPv6 prefix of the given bytes, e.g. 2001:db8::/32.
 function formatIPv6Prefix(bytes, prefixLength) {
   let full = bytes.concat(new Array(ADDR_IPV6_SIZE - bytes.length).fill(0));
@@ -430,5 +451,5 @@ function formatGroup(group) {
 
 // for the tests with node
 if (typeof module !== "undefined") {
-  module.exports = { getGroup, formatGroup, parseAddress, getMappedASAddress };
+  module.exports = { getGroup, formatGroup, parseAddress, getMappedASAddress, getIPv4 };
 }
