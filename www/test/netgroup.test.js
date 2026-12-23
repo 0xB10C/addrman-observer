@@ -1,7 +1,7 @@
 // Run with `node --test` in the www directory.
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { getGroup, formatGroup, parseAddress, getMappedASAddress } = require("../js/netgroup.js");
+const { getGroup, formatGroup, parseAddress, getMappedASAddress, getIPv4 } = require("../js/netgroup.js");
 
 const NET_UNROUTABLE = 0;
 const NET_IPV4 = 1;
@@ -156,5 +156,32 @@ test("GetMappedAS() lookup addresses", () => {
     ["257.0.0.1", "ipv4"], ["", "ipv4"],
   ]) {
     assert.equal(getMappedASAddress(address, network), null, address);
+  }
+});
+
+// The IPv4 addresses that the IPv4 map shows the addresses at.
+test("IPv4 addresses and linked IPv4 addresses", () => {
+  assert.equal(getIPv4("1.2.3.4", "ipv4"), 0x01020304);
+  assert.equal(getIPv4("255.255.255.254", "ipv4"), 0xfffffffe);
+  assert.equal(getIPv4("::ffff:1.2.3.4", "ipv4"), 0x01020304);
+  // unroutable IPv4 addresses are IPv4 addresses too
+  assert.equal(getIPv4("10.1.2.3", "not_publicly_routable"), 0x0a010203);
+  assert.equal(getIPv4("127.0.0.1", "not_publicly_routable"), 0x7f000001);
+  // IPv6 addresses with a linked IPv4 address, the ones of netbase_getgroup
+  assert.equal(getIPv4("::FFFF:0:102:304", "ipv6"), 0x01020304); // RFC6145
+  assert.equal(getIPv4("64:FF9B::102:304", "ipv6"), 0x01020304); // RFC6052
+  assert.equal(getIPv4("2002:102:304:9999:9999:9999:9999:9999", "ipv6"), 0x01020304); // RFC3964
+  assert.equal(getIPv4("2001:0:9999:9999:9999:9999:FEFD:FCFB", "ipv6"), 0x01020304); // RFC4380
+  // the other addresses have no IPv4 address
+  for (const [address, network] of [
+    ["2001:2001::1", "ipv6"],
+    ["2001:470:abcd::1", "ipv6"],
+    ["::1", "not_publicly_routable"],
+    ["pg6mmjiyjmcrsslvykfwnntlaru7p5svn6y2ymmju6nubxndf4pscryd.onion", "onion"],
+    ["ukeu3k5oycgaauneqgtnvselmt4yemvoilkln7jpvamvfx7dnkdq.b32.i2p", "i2p"],
+    ["fc00:1:2:3:4:5:6:7", "cjdns"],
+    ["257.0.0.1", "ipv4"],
+  ]) {
+    assert.equal(getIPv4(address, network), null, address);
   }
 });
