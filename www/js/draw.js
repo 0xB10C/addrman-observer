@@ -647,6 +647,9 @@ function formatTooltip(addrinfo, state) {
       ${row("services", `${escapeHTML(addrinfo.services)} (${services_names(addrinfo.services)})`)}
       ${row("time", new Date(addrinfo.time*1000).toLocaleString())}
       ${row("relative age*", Math.floor((stats.maxNTime - addrinfo.time)).toDDHHMMSS())}
+      ${"last_success" in addrinfo ? row("last success", addrinfo.last_success > 0
+        ? new Date(addrinfo.last_success * 1000).toLocaleString() : "never") : ""}
+      ${"attempts" in addrinfo ? row("failed attempts", escapeHTML(addrinfo.attempts)) : ""}
       ${row("network", escapeHTML(addrinfo.network))}
       ${row("bucket", addrinfo.bucket)}
       ${row("position", addrinfo.position)}
