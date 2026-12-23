@@ -113,6 +113,15 @@
         <label class="form-label" for="search">Search address <span id="search-count" class="text-secondary"></span></label>
         <input type="search" class="form-control form-control-sm" id="search" placeholder="e.g. 1.2.3.4 or .onion">
       </div>
+      <!-- the AS lookup is only downloaded when the button is clicked, see js/aslookup.js -->
+      <div class="display-field">
+        <span class="form-label" id="as-lookup-label">AS names</span>
+        <div class="as-lookup" role="group" aria-labelledby="as-lookup-label">
+          <button class="btn btn-sm btn-outline-secondary" type="button" id="as-lookup-button"
+            title="Download the AS names and countries (4.5 MB) to show them in the tooltip">Look up AS names (4.5 MB)</button>
+          <span id="as-lookup-status" class="as-lookup-status" role="status"></span>
+        </div>
+      </div>
     </section>
 
     <section class="panel canvas-panel" aria-label="Address tables">
@@ -149,6 +158,7 @@
   <script src="js/d3.v7.min.js"></script>
   <script src="js/draw.js"></script>
   <script src="js/netgroup.js"></script>
+  <script src="js/aslookup.js"></script>
   <script src="js/main.js"></script>
 </body>
 
