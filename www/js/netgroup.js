@@ -360,6 +360,27 @@ function getGroup(address, network) {
   return group;
 }
 
+// The 16 bytes that NetGroupManager::GetMappedAS() looks up in the asmap for
+// an address: IPv4 addresses and IPv6 addresses with a linked IPv4 address
+// (6to4, Teredo, NAT64 and SIIT) as the IPv4-mapped IPv6 address of the IPv4
+// address, other IPv6 addresses as they are. Returns null for the addresses
+// that have no AS: unroutable addresses, the other networks and addresses that
+// can't be parsed.
+function getMappedASAddress(address, network) {
+  let a = parseAddress(address, network);
+  if (!a) {
+    return null;
+  }
+  switch (netAddr.getNetClass(a)) {
+    case NET_IPV4:
+      return IPV4_IN_IPV6_PREFIX.concat(netAddr.getLinkedIPv4(a));
+    case NET_IPV6:
+      return a.addr.slice();
+    default:
+      return null;
+  }
+}
+
 // Formats an IPv6 prefix of the given bytes, e.g. 2001:db8::/32.
 function formatIPv6Prefix(bytes, prefixLength) {
   let full = bytes.concat(new Array(ADDR_IPV6_SIZE - bytes.length).fill(0));
@@ -409,5 +430,5 @@ function formatGroup(group) {
 
 // for the tests with node
 if (typeof module !== "undefined") {
-  module.exports = { getGroup, formatGroup, parseAddress };
+  module.exports = { getGroup, formatGroup, parseAddress, getMappedASAddress };
 }
