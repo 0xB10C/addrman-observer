@@ -752,3 +752,41 @@ function drawNetgroupStats(container, stats) {
     },
   ).classed("stats-table-addresses", true);
 }
+
+// The AS lookup control in the display section. The AS names are only
+// downloaded when the button is clicked, and are kept when another addrman is
+// loaded.
+const asLookupButton = document.getElementById("as-lookup-button");
+const asLookupStatus = document.getElementById("as-lookup-status");
+
+function formatMB(bytes) {
+  return (bytes / 1e6).toFixed(1) + " MB";
+}
+
+function drawASLookupStatus(lookup) {
+  asLookupStatus.replaceChildren();
+  asLookupStatus.classList.toggle("text-danger", lookup.status == "error");
+  asLookupButton.classList.toggle("d-none", lookup.status == "ready" || lookup.status == "unavailable");
+  asLookupButton.disabled = lookup.status == "loading";
+  switch (lookup.status) {
+    case "loading":
+      let spinner = document.createElement("span");
+      spinner.className = "spinner-border spinner-border-sm";
+      spinner.setAttribute("aria-hidden", "true");
+      asLookupStatus.append(spinner, ` Loading… ${formatMB(lookup.loaded)}`);
+      break;
+    case "ready":
+      asLookupStatus.textContent = "Loaded. The AS names are shown in the tooltip.";
+      break;
+    case "unavailable":
+      asLookupStatus.textContent = "Not available here: the AS lookup isn't deployed with this copy of addrman-observer.";
+      break;
+    case "error":
+      asLookupButton.textContent = "Try again";
+      asLookupStatus.textContent = `Could not load the AS names: ${lookup.error.message || lookup.error}`;
+      break;
+  }
+}
+
+asLookup.listeners.push(drawASLookupStatus);
+asLookupButton.onclick = () => loadASLookup();

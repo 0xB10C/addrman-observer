@@ -635,8 +635,8 @@ function formatTooltip(addrinfo, stats) {
       ${addrinfo.table == "new" ? row("new table slots", addrinfo.slots) : ""}
       ${row("source", escapeHTML(addrinfo.source))}
       ${row("source network", escapeHTML(addrinfo.source_network))}
-      ${row("mapped AS", ("mapped_as" in addrinfo) ? escapeHTML(addrinfo.mapped_as) : "-")}
-      ${row("mapped source AS", ("source_mapped_as" in addrinfo) ? escapeHTML(addrinfo.source_mapped_as) : "-")}
+      ${row("mapped AS", ("mapped_as" in addrinfo) ? escapeHTML(formatAS(addrinfo.mapped_as)) : "-")}
+      ${row("mapped source AS", ("source_mapped_as" in addrinfo) ? escapeHTML(formatAS(addrinfo.source_mapped_as)) : "-")}
     </table>
     <p class="tooltip-note">*age is relative to the newest address</p>`;
 }

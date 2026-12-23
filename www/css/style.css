@@ -292,6 +292,27 @@ body {
   font-weight: 500;
 }
 
+.as-lookup {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .25rem .5rem;
+}
+
+.as-lookup-status {
+  font-size: .8125rem;
+  color: var(--ao-muted);
+  overflow-wrap: anywhere;
+}
+
+.as-lookup-status:empty {
+  display: none;
+}
+
+.as-lookup-status.text-danger {
+  color: var(--bs-danger-text-emphasis);
+}
+
 #canvas_wrapper {
   position: relative;
   overflow: hidden;
