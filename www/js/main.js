@@ -114,6 +114,10 @@ function processGetRawAddrman(addrman) {
   drawSlotStats(statsTable, calcSlotStats(slotCounts.new))
   drawPortStats(statsTable, calcPortStats(state.tables))
   drawNetgroupStats(statsTable, calcNetgroupStats(state.tables))
+  // in a container of their own, so that they can be drawn again when the AS
+  // lookup is loaded
+  asStatsContainer = statsTable.append("div").attr("class", "stats-as");
+  drawASStats(asStatsContainer, calcASStats(state.tables));
   drawColorLegend(state)
   draw(false, state);
   search(state);
@@ -825,10 +829,106 @@ function drawASLookupStatus(lookup) {
 }
 
 asLookup.listeners.push((lookup) => {
-  if (lookup.status == "ready" && state.stats && lookupLatestASes(state)) {
+  if ((lookup.status == "ready" || lookup.status == "unavailable") && state.stats) {
+    lookupLatestASes(state);
+    // with the AS names, and the looked up AS numbers
+    drawASStats(asStatsContainer, calcASStats(state.tables));
     // redraw the highlight of the address under the cursor
     draw_background(false, state);
   }
   drawASLookupStatus(lookup);
 });
 asLookupButton.onclick = () => loadASLookup();
+
+// The hint to click the AS lookup button, unless the AS lookup isn't
+// available here.
+function asLookupHint(hint) {
+  return asLookup.status == "unavailable" ? "" : hint;
+}
+
+// The number of ASes with the most addresses that are shown.
+const TOP_ASES = 10;
+
+// The container of the AS statistics, see processGetRawAddrman().
+let asStatsContainer = null;
+
+// Counts the addresses per AS (mapped_as) and per AS of their source
+// (source_mapped_as), per table. An address in several new table slots is
+// counted once. Addresses without AS number are counted separately.
+function calcASStats(tables) {
+  let ases = new Map();
+  let sourceASes = new Map();
+  let count = (counts, asn, tableName) => {
+    if (!counts.has(asn)) {
+      counts.set(asn, { asn: asn, new: 0, tried: 0 });
+    }
+    counts.get(asn)[tableName]++;
+  };
+  for (const [tableName, tableInfo] of Object.entries(tables)) {
+    let seen = new Set();
+    for (const entry of tableInfo.table) {
+      if (entry === undefined) {
+        continue;
+      }
+      let key = addressKey(entry);
+      if (seen.has(key)) {
+        continue;
+      }
+      seen.add(key);
+      count(ases, "mapped_as" in entry ? entry.mapped_as : null, tableName);
+      count(sourceASes, "source_mapped_as" in entry ? entry.source_mapped_as : null, tableName);
+    }
+  }
+  let summary = (counts) => {
+    let without = counts.get(null) || { new: 0, tried: 0 };
+    counts.delete(null);
+    return {
+      ases: counts.size,
+      top: Array.from(counts.values())
+        .sort((a, b) => (b.new + b.tried) - (a.new + a.tried) || a.asn - b.asn)
+        .slice(0, TOP_ASES),
+      without: without.new + without.tried,
+    };
+  };
+  return { addresses: summary(ases), sources: summary(sourceASes) };
+}
+
+// Appends the tables of the ASes with the most addresses and source
+// addresses to the container, replacing the ones drawn before.
+function drawASStats(container, stats) {
+  container.selectAll("*").remove();
+  let source = {
+    "node": "The AS numbers of the node's asmap (mapped_as).",
+    "latest-asmap": "The node doesn't use an asmap: the AS numbers are looked up in the latest asmap.",
+  }[state.asSource];
+  let names = asLookup.module ? "" : asLookupHint(" Click \"Look up ASes\" to see the names of the ASes.");
+  for (const [caption, header, counts, what] of [
+    ["Top ASes", "AS", stats.addresses, "addresses"],
+    ["Top source ASes", "source AS", stats.sources, "sources"],
+  ]) {
+    if (!source) {
+      addStatsGroup(container, caption, {
+        figure: "-",
+        note: "The node doesn't use an asmap, so there are no AS numbers."
+          + asLookupHint(" Click \"Look up ASes\" to look them up in the latest asmap."),
+      });
+      continue;
+    }
+    let shown = counts.ases > TOP_ASES
+      ? `${counts.ases} ASes, the top ${TOP_ASES} are shown.`
+      : `${counts.ases} AS${counts.ases == 1 ? "" : "es"}.`;
+    let without = counts.without > 0
+      ? ` ${counts.without} ${what} have no AS: they are unmapped or not IPv4 or IPv6.`
+      : "";
+    addStatsTable(
+      container,
+      caption,
+      [header, "new", "tried", "total"],
+      counts.top.map((a) => [formatAS(a.asn), a.new, a.tried, a.new + a.tried]),
+      {
+        note: `${source} ${shown}${without}${names}`,
+        figure: `${counts.ases} ASes`,
+      },
+    );
+  }
+}

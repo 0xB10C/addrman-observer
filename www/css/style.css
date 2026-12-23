@@ -470,6 +470,12 @@ body {
   font-weight: 600;
 }
 
+/* the AS statistics are in a container, see drawASStats(), that doesn't
+   change the layout */
+.stats-as {
+  display: contents;
+}
+
 /* long addresses, e.g. onion addresses, wrap anywhere */
 .stats-table-addresses td:first-child {
   overflow-wrap: anywhere;
