@@ -473,51 +473,36 @@ function draw_titles(state, context) {
   context.restore();
 }
 
+// Whether the address is highlighted by the mouse-over highlight when the
+// mouse is over the hovered address.
+function is_highlighted(mode, address, hovered) {
+  switch (mode) {
+    case "selected":
+      return address == hovered;
+    case "same-source":
+      return address.source == hovered.source;
+    case "same-as":
+      return ("mapped_as" in hovered) && ("mapped_as" in address) && address.mapped_as == hovered.mapped_as;
+    case "same-source-as":
+      return ("source_mapped_as" in hovered) && ("source_mapped_as" in address)
+        && address.source_mapped_as == hovered.source_mapped_as;
+    case "same-port":
+      return address.port == hovered.port;
+    case "same-address":
+      return address.address == hovered.address;
+    case "same-services":
+      return address.services == hovered.services;
+    default:
+      return false;
+  }
+}
+
 function draw_highlight(addrInfo, state, colors) {
+  let mode = highlightSelect.node().value;
   for(const [_, tableInfo] of Object.entries(state.tables)) {
-    let addrToHighlight = [];
-    switch (highlightSelect.node().value) {
-      case "selected":
-        addrToHighlight = tableInfo.table
-          .filter(Boolean)
-          .filter((a) => a == addrInfo);
-        break;
-      case "same-source":
-        addrToHighlight = tableInfo.table
-          .filter(Boolean)
-          .filter((a) => a.source == addrInfo.source);
-        break;
-      case "same-as":
-        if ('mapped_as' in addrInfo) {
-          addrToHighlight = tableInfo.table
-            .filter(Boolean)
-            .filter((a) => ('mapped_as' in a) && a.mapped_as == addrInfo.mapped_as);
-        }
-        break;
-      case "same-source-as":
-        if ('source_mapped_as' in addrInfo) {
-          addrToHighlight = tableInfo.table
-            .filter(Boolean)
-            .filter((a) => ('source_mapped_as' in a) && a.source_mapped_as == addrInfo.source_mapped_as);
-        }
-        break;
-      case "same-port":
-        addrToHighlight = tableInfo.table
-          .filter(Boolean)
-          .filter((a) => a.port == addrInfo.port);
-        break;
-      case "same-address":
-        addrToHighlight = tableInfo.table
-          .filter(Boolean)
-          .filter((a) => a.address == addrInfo.address);
-        break;
-      case "same-services":
-        addrToHighlight = tableInfo.table
-          .filter(Boolean)
-          .filter((a) => a.services == addrInfo.services);
-        break;
-      default:
-    }
+    let addrToHighlight = tableInfo.table
+      .filter(Boolean)
+      .filter((a) => is_highlighted(mode, a, addrInfo));
 
     for (const addrInfo of addrToHighlight) {
       let [x, y] =
