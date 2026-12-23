@@ -35,6 +35,8 @@ jobs:
         run: ./asmap-wasm/build.sh
       - name: Download the latest asmap into www/asmap
         run: curl -sSfL -o www/asmap/latest_asmap.dat https://raw.githubusercontent.com/bitcoin-core/asmap-data/main/latest_asmap.dat
+      - name: Remove the frontend tests
+        run: rm -r www/test
       - name: Setup Pages
         uses: actions/configure-pages@v6
       - name: Upload artifact
