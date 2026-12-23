@@ -111,6 +111,34 @@ for (const tab of viewTabs) {
   });
 }
 
+// The IPv4 map, see js/ipv4map.js. It has its own zoom.
+const mapState = setup_map_view(
+  "#map_wrapper",
+  "#map_canvas",
+  "#map_canvas_overlay",
+  state,
+);
+
+const mapResetZoomButton = document.getElementById("map-reset-zoom");
+mapResetZoomButton.onclick = () => reset_map_zoom(mapState);
+mapState.zoom.on("zoom.reset-button", ({ transform }) => {
+  mapResetZoomButton.disabled = transform.k == 1 && transform.x == 0 && transform.y == 0;
+});
+
+// The address color "By network" is the same for the IPv4 addresses on the
+// map, which are colored by their number per cell instead.
+const networkColorOption = colorSelect.node().querySelector('option[value="network"]');
+
+viewListeners.push((name) => {
+  networkColorOption.textContent = name == "map" ? "By number of addresses" : "By network";
+  drawColorLegend(state);
+  if (name == "map") {
+    show_map_view(mapState);
+  } else {
+    hide_map_view(mapState);
+  }
+});
+
 function processGetRawAddrman(addrman) {
   reset_addrman_data(state);
 
@@ -157,9 +185,15 @@ function processGetRawAddrman(addrman) {
   // lookup is loaded
   asStatsContainer = statsTable.append("div").attr("class", "stats-as");
   drawASStats(asStatsContainer, calcASStats(state.tables));
+  set_map_data(mapState, all_entries(state));
+  document.getElementById("map-note").textContent = map_note_text(mapState);
+  document.getElementById("map-empty-state").classList.add("d-none");
   drawColorLegend(state)
   draw(false, state);
   search(state);
+  if (currentView == "map") {
+    draw_map(mapState);
+  }
   drawASLookupStatus(asLookup);
 }
 
@@ -216,7 +250,12 @@ function showLoadError(err) {
   loadDetails.open = true;
 }
 
-searchInput.on("input", () => search(state));
+searchInput.on("input", () => {
+  search(state);
+  if (currentView == "map") {
+    draw_map_overlay(mapState);
+  }
+});
 
 function loadFromURL(url) {
   console.log("loading getrawaddrman from ", url);
@@ -878,6 +917,9 @@ asLookup.listeners.push((lookup) => {
     }
     // redraw the highlight of the address under the cursor
     draw_background(false, state);
+    if (currentView == "map") {
+      draw_map(mapState);
+    }
   }
   drawASLookupStatus(lookup);
 });

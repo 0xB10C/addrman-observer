@@ -131,10 +131,17 @@
         <div class="view-tabs" role="tablist" aria-label="View">
           <button class="view-tab active" type="button" role="tab" id="view-tab-tables" data-view="tables"
             aria-controls="view-tables" aria-selected="true">Tables</button>
+          <button class="view-tab" type="button" role="tab" id="view-tab-map" data-view="map"
+            aria-controls="view-map" aria-selected="false" tabindex="-1"
+            title="The IPv4 addresses on a map of the IPv4 address space (Hilbert curve)">IPv4 map</button>
         </div>
         <div class="view-tools" data-view="tables">
           <span class="canvas-hint">Scroll to zoom, drag to pan</span>
           <button class="btn btn-sm btn-outline-secondary" type="button" id="reset-zoom" disabled>Reset zoom</button>
+        </div>
+        <div class="view-tools" data-view="map" hidden>
+          <span class="canvas-hint">Scroll to zoom, drag to pan</span>
+          <button class="btn btn-sm btn-outline-secondary" type="button" id="map-reset-zoom" disabled>Reset zoom</button>
         </div>
       </div>
       <div class="view" id="view-tables" data-view="tables" role="tabpanel" aria-labelledby="view-tab-tables">
@@ -148,6 +155,20 @@
             </div>
           </div>
         </div>
+      </div>
+      <!-- the IPv4 map, see js/ipv4map.js -->
+      <div class="view" id="view-map" data-view="map" role="tabpanel" aria-labelledby="view-tab-map" hidden>
+        <div id="map_wrapper">
+          <canvas id="map_canvas"></canvas>
+          <canvas id="map_canvas_overlay"></canvas>
+          <div id="map-empty-state" class="empty-state">
+            <div class="empty-state-message">
+              <p class="empty-state-title">No addrman loaded</p>
+              <p class="mb-0">Choose a getrawaddrman JSON file, fetch a URL, or drop a file anywhere on the page.</p>
+            </div>
+          </div>
+        </div>
+        <p id="map-note" class="map-note"></p>
       </div>
     </section>
 
@@ -169,6 +190,8 @@
   <script src="js/draw.js"></script>
   <script src="js/netgroup.js"></script>
   <script src="js/aslookup.js"></script>
+  <script src="js/hilbert.js"></script>
+  <script src="js/ipv4map.js"></script>
   <script src="js/main.js"></script>
 </body>
 

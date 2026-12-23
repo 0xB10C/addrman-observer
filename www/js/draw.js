@@ -694,6 +694,11 @@ function drawColorLegend(state) {
   colorLegend.node().innerHTML = '';
   switch (colorSelect.node().value) {
     case "network":
+      // the IPv4 map colors the cells by their number of addresses instead
+      if (currentView == "map") {
+        draw_map_count_legend(mapState);
+        break;
+      }
       let possible_networks = Array.from(new Set(state.tables.new.table.filter(Boolean).map(a => a.network).concat(state.tables.tried.table.filter(Boolean).map(a => a.network))))
       colorLegend.html(possible_networks.map((k) => legendItem(colors.network[k], k)).join(""));
       break;
@@ -755,6 +760,9 @@ function drawColorLegend(state) {
     default:
       alert("not implemented")
       colorLegend.text("not implemented")
+  }
+  if (currentView == "map" && colorSelect.node().value != "network") {
+    draw_map_legend_note();
   }
 }
 

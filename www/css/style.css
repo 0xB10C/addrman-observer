@@ -362,9 +362,20 @@ body {
   color: var(--bs-danger-text-emphasis);
 }
 
-#canvas_wrapper {
+#canvas_wrapper,
+#map_wrapper {
   position: relative;
   overflow: hidden;
+}
+
+.map-note {
+  margin: .5rem .25rem 0;
+  font-size: .8125rem;
+  color: var(--ao-muted);
+}
+
+.map-note:empty {
+  display: none;
 }
 
 .legend {
