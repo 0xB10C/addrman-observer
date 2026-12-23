@@ -833,6 +833,10 @@ asLookup.listeners.push((lookup) => {
     lookupLatestASes(state);
     // with the AS names, and the looked up AS numbers
     drawASStats(asStatsContainer, calcASStats(state.tables));
+    if (colorSelect.node().value == "as") {
+      drawColorLegend(state);
+      draw(false, state);
+    }
     // redraw the highlight of the address under the cursor
     draw_background(false, state);
   }
