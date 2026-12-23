@@ -1,0 +1,21 @@
+[package]
+name = "asmap-wasm"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "AS number, name and country lookups for the addrman-observer frontend, as WebAssembly"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+asinfo = "0.1"
+asmap = "0.1"
+# pinned to the wasm-bindgen CLI version used in build.sh and the workflows
+wasm-bindgen = "=0.2.130"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
