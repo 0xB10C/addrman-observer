@@ -135,6 +135,12 @@
             aria-controls="view-sources" aria-selected="false" tabindex="-1">Sources</button>
         </div>
         <div class="view-tools" data-view="tables">
+          <!-- shown when only the addresses of a source are drawn in full color, see js/sourceview.js -->
+          <span id="table-filter" class="table-filter" role="status" hidden>
+            <span id="table-filter-label" class="table-filter-label"></span>
+            <button class="btn-close" type="button" id="table-filter-clear" aria-label="Show all addresses"
+              title="Show all addresses"></button>
+          </span>
           <span class="canvas-hint">Scroll to zoom, drag to pan</span>
           <button class="btn btn-sm btn-outline-secondary" type="button" id="reset-zoom" disabled>Reset zoom</button>
         </div>

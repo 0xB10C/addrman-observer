@@ -21,16 +21,19 @@ const SOURCE_GROUPINGS = {
     noun: "source",
     nouns: "sources",
     label: (key) => key,
+    from: (key) => `from source ${key}`,
   },
   netgroup: {
     noun: "source netgroup",
     nouns: "source netgroups",
     label: (key) => key,
+    from: (key) => `from source netgroup ${key}`,
   },
   as: {
     noun: "source AS",
     nouns: "source ASes",
     label: (key) => key === null ? "no AS" : formatAS(key),
+    from: (key) => key === null ? "from sources without AS" : `from sources in ${formatAS(key)}`,
     nullNote: "The sources without AS are unmapped or not IPv4 or IPv6.",
   },
 };
@@ -112,6 +115,8 @@ function resetSourceView({ onlyAS = false } = {}) {
     sourceView.stats = new Map();
     sourceView.netgroups = new Map();
     sourceView.expanded = undefined;
+    // the filter of the tables was removed with the previous addrman
+    tableFilter.hidden = sourceView.state.filter === null;
   }
   updateSourceGroupOptions();
   drawSourceView();
@@ -316,7 +321,45 @@ function drawSourceDetails(item, source, names) {
   add("address netgroups", formatCount(source.groups));
   add(`largest ${source.topGroups.length == 1 ? "netgroup" : "netgroups"}`,
     source.topGroups.map(([group, count]) => `${group} (${formatCount(count)})`).join(", "));
+  details.append("button")
+    .attr("type", "button")
+    .attr("class", "btn btn-sm btn-outline-primary source-show")
+    .text(`Show ${source.addresses == 1 ? "the address" : `the ${formatCount(source.addresses)} addresses`} in the tables`)
+    .on("click", () => showSourceInTables(source, names));
 }
+
+// Shows the tables with the addresses of the source in full color, and the
+// others faded, until the filter is cleared.
+function showSourceInTables(source, names) {
+  let grouping = sourceGroupSelect.value;
+  let sourceKey = sourceKeyFunction(grouping);
+  let key = source.key;
+  let matches = (entry) => {
+    let entryKey = sourceKey(entry);
+    return (entryKey === undefined ? null : entryKey) === key;
+  };
+  // an address can be in several new table slots
+  let entries = all_entries(sourceView.state).filter(matches).length;
+  setTableFilter({
+    label: `${source.addresses == 1 ? "1 address" : `${formatCount(source.addresses)} addresses`}`
+      + `${entries != source.addresses ? ` (${formatCount(entries)} entries)` : ""} `
+      + names.from(key),
+    matches: matches,
+  });
+  showView("tables");
+}
+
+const tableFilter = document.getElementById("table-filter");
+
+function setTableFilter(filter) {
+  let state = sourceView.state;
+  state.filter = filter;
+  tableFilter.hidden = filter === null;
+  document.getElementById("table-filter-label").textContent = filter ? filter.label : "";
+  draw(false, state);
+}
+
+document.getElementById("table-filter-clear").addEventListener("click", () => setTableFilter(null));
 
 function formatSourceTooltip(source, stats, names) {
   let row = (label, value) => `<tr><th scope="row">${label}</th><td>${value}</td></tr>`;

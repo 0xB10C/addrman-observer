@@ -24,6 +24,8 @@ const MAX_PIXELS_PER_UNIT = 16;
 // When zoomed in to more than this many CSS pixels per table unit, empty
 // address slots are outlined and the buckets are labeled.
 const DETAIL_PIXELS_PER_UNIT = 3;
+// The opacity of the addresses that don't match the filter, see state.filter.
+const FILTERED_OUT_ALPHA = 0.12;
 
 // The address colors by network, in the order of the given color scheme.
 function network_colors(scheme) {
@@ -221,6 +223,9 @@ function setup_addrman_view(
     // where the AS numbers (mapped_as) come from: "node", "latest-asmap" or
     // null if there are none
     asSource: null,
+    // if set, only the addresses it matches are drawn in full color, e.g.
+    // the addresses of a source: { label, matches(entry) }
+    filter: null,
   };
   state.tree = new_addrman_tree(state);
 
@@ -379,6 +384,7 @@ function reset_addrman_data(state) {
   state.searchMatches = [];
   state.asSource = null;
   state.asColors = new Map();
+  state.filter = null;
 }
 
 function draw_background(is_zoom, state, highlight) {
@@ -554,6 +560,8 @@ function draw(is_zoom, state) {
             context.strokeRect(x, y, ADDR_PIXEL_SIZE, ADDR_PIXEL_SIZE);
           }
         } else {
+          // the addresses that don't match the filter are faded
+          context.globalAlpha = state.filter && !state.filter.matches(addrInfo) ? FILTERED_OUT_ALPHA : 1;
           context.fillStyle = address_color(addrInfo, state, colors);
           context.fillRect(x, y, ADDR_PIXEL_SIZE, ADDR_PIXEL_SIZE); // x, y, width and height
         }
