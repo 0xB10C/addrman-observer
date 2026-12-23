@@ -20,6 +20,9 @@ const asLookup = {
   module: null,
   // the latest asmap, or null if it couldn't be loaded, see asmapError
   asmap: null,
+  // the bytes of the latest asmap, e.g. to read a peers.dat file of a node
+  // that used it, see js/peersdat.js
+  asmapBytes: null,
   asmapError: null,
   // AS number -> { handle, description, country } or null if unknown
   infos: new Map(),
@@ -99,6 +102,7 @@ async function loadASLookup() {
         throw asmap;
       }
       asLookup.asmap = new module.Asmap(new Uint8Array(asmap));
+      asLookup.asmapBytes = new Uint8Array(asmap);
     } catch (err) {
       console.error("could not load the latest asmap:", err);
       asLookup.asmapError = err;
