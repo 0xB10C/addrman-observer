@@ -211,6 +211,9 @@ function setup_addrman_view(
     ageColorScale: null,
     stats: null,
     searchMatches: [],
+    // where the AS numbers (mapped_as) come from: "node", "latest-asmap" or
+    // null if there are none
+    asSource: null,
   };
   state.tree = new_addrman_tree(state);
 
@@ -234,7 +237,7 @@ function setup_addrman_view(
     let radius = Math.max(ADDR_PIXEL_SIZE, 1.5 / pixels_per_unit(state));
     let addrinfo = state.tree.find(x - ADDR_PIXEL_SIZE / 2, y - ADDR_PIXEL_SIZE / 2, radius);
     if (addrinfo) {
-      show_tooltip(e, formatTooltip(addrinfo, state.stats));
+      show_tooltip(e, formatTooltip(addrinfo, state));
       draw_background(false, state, addrinfo);
     } else {
       hide_tooltip();
@@ -367,6 +370,7 @@ function reset_addrman_data(state) {
   state.ageColorScale = null;
   state.stats = null;
   state.searchMatches = [];
+  state.asSource = null;
 }
 
 function draw_background(is_zoom, state, highlight) {
@@ -620,8 +624,11 @@ function search(state) {
   draw_background(false, state);
 }
 
-function formatTooltip(addrinfo, stats) {
+function formatTooltip(addrinfo, state) {
   let row = (label, value) => `<tr><th scope="row">${label}</th><td>${value}</td></tr>`;
+  let stats = state.stats;
+  // AS numbers that weren't mapped by the node are marked
+  let latest = state.asSource == "latest-asmap" ? "†" : "";
   return `
     <table>
       ${row("address", escapeHTML(addrinfo.address))}
@@ -635,10 +642,11 @@ function formatTooltip(addrinfo, stats) {
       ${addrinfo.table == "new" ? row("new table slots", addrinfo.slots) : ""}
       ${row("source", escapeHTML(addrinfo.source))}
       ${row("source network", escapeHTML(addrinfo.source_network))}
-      ${row("mapped AS", ("mapped_as" in addrinfo) ? escapeHTML(formatAS(addrinfo.mapped_as)) : "-")}
-      ${row("mapped source AS", ("source_mapped_as" in addrinfo) ? escapeHTML(formatAS(addrinfo.source_mapped_as)) : "-")}
+      ${row(`mapped AS${latest}`, ("mapped_as" in addrinfo) ? escapeHTML(formatAS(addrinfo.mapped_as)) : "-")}
+      ${row(`mapped source AS${latest}`, ("source_mapped_as" in addrinfo) ? escapeHTML(formatAS(addrinfo.source_mapped_as)) : "-")}
     </table>
-    <p class="tooltip-note">*age is relative to the newest address</p>`;
+    <p class="tooltip-note">*age is relative to the newest address${latest
+      ? "<br>†looked up in the latest asmap, as the node doesn't use one" : ""}</p>`;
 }
 
 function services_names(services) {
