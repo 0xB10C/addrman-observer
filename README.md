@@ -39,3 +39,7 @@ curl -sSfL -o www/asmap/latest_asmap.dat https://raw.githubusercontent.com/bitco
 ```
 
 Without them, the frontend works as before, but can't look up AS names.
+
+The frontend only downloads the module (4.5 MB, mostly AS names) when you
+click "Look up AS names". Then the AS names and countries are shown in the
+tooltip.
