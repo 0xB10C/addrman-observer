@@ -125,19 +125,45 @@
       </div>
     </section>
 
-    <section class="panel canvas-panel" aria-label="Address tables">
+    <section class="panel canvas-panel" aria-label="Addrman views">
       <div class="canvas-toolbar">
-        <span class="canvas-hint">Scroll to zoom, drag to pan</span>
-        <button class="btn btn-sm btn-outline-secondary" type="button" id="reset-zoom" disabled>Reset zoom</button>
+        <!-- a tab per view, see showView() in js/main.js -->
+        <div class="view-tabs" role="tablist" aria-label="View">
+          <button class="view-tab active" type="button" role="tab" id="view-tab-tables" data-view="tables"
+            aria-controls="view-tables" aria-selected="true">Tables</button>
+          <button class="view-tab" type="button" role="tab" id="view-tab-sources" data-view="sources"
+            aria-controls="view-sources" aria-selected="false" tabindex="-1">Sources</button>
+        </div>
+        <div class="view-tools" data-view="tables">
+          <span class="canvas-hint">Scroll to zoom, drag to pan</span>
+          <button class="btn btn-sm btn-outline-secondary" type="button" id="reset-zoom" disabled>Reset zoom</button>
+        </div>
       </div>
-      <div id="canvas_wrapper">
-        <canvas id="canvas_highlight"></canvas>
-        <canvas id="canvas"></canvas>
-        <div id="empty-state" class="empty-state">
-          <div class="empty-state-message">
-            <p class="empty-state-title">No addrman loaded</p>
-            <p class="mb-0">Choose a getrawaddrman JSON file, fetch a URL, or drop a file anywhere on the page.</p>
+      <div class="view" id="view-tables" data-view="tables" role="tabpanel" aria-labelledby="view-tab-tables">
+        <div id="canvas_wrapper">
+          <canvas id="canvas_highlight"></canvas>
+          <canvas id="canvas"></canvas>
+          <div id="empty-state" class="empty-state">
+            <div class="empty-state-message">
+              <p class="empty-state-title">No addrman loaded</p>
+              <p class="mb-0">Choose a getrawaddrman JSON file, fetch a URL, or drop a file anywhere on the page.</p>
+            </div>
           </div>
+        </div>
+      </div>
+      <div class="view source-view" id="view-sources" data-view="sources" role="tabpanel"
+        aria-labelledby="view-tab-sources" hidden>
+        <div class="source-controls">
+          <label class="form-label" for="source-group">Group the sources by</label>
+          <select class="form-select form-select-sm" id="source-group">
+            <option value="address">Source address</option>
+            <option value="netgroup">Source netgroup</option>
+            <option value="as">Source AS (asmap)</option>
+          </select>
+        </div>
+        <!-- drawn by js/sourceview.js -->
+        <div id="sources" class="sources">
+          <p class="sources-empty">Load an addrman to see which peers the node learned its addresses from.</p>
         </div>
       </div>
     </section>
@@ -160,6 +186,8 @@
   <script src="js/draw.js"></script>
   <script src="js/netgroup.js"></script>
   <script src="js/aslookup.js"></script>
+  <script src="js/sources.js"></script>
+  <script src="js/sourceview.js"></script>
   <script src="js/main.js"></script>
 </body>
 
