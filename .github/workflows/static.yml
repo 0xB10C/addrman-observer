@@ -25,6 +25,16 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+      - name: Install the wasm32 target
+        run: rustup target add wasm32-unknown-unknown
+      - name: Install wasm-bindgen
+        run: |
+          ./asmap-wasm/install-wasm-bindgen.sh "$HOME/.local/bin"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Build the asmap-wasm module into www/asmap
+        run: ./asmap-wasm/build.sh
+      - name: Download the latest asmap into www/asmap
+        run: curl -sSfL -o www/asmap/latest_asmap.dat https://raw.githubusercontent.com/bitcoin-core/asmap-data/main/latest_asmap.dat
       - name: Setup Pages
         uses: actions/configure-pages@v6
       - name: Upload artifact
