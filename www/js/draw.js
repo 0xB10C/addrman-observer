@@ -56,6 +56,9 @@ const CANVAS_THEMES = {
     // addresses in the largest ASes, and in the other ASes or without AS
     largeASes: d3.schemeTableau10.slice(0, 9),
     otherAS: "#ced4da",
+    // addresses of a peers.dat file the node connected to before, never
+    // connected to, and the terrible ones, and addresses without this data
+    connection: { connected: "#0072b2", never: "#56b4e9", terrible: "#d55e00", unknown: "#ced4da" },
     // addresses in several new table slots, from 2 to 8 slots
     multipleSlots: d3.quantize(d3.piecewise(d3.interpolateRgb, ["#fd7e14", "#d63384", "#6610f2"]), 7),
   },
@@ -73,6 +76,7 @@ const CANVAS_THEMES = {
     oneSlot: "#495057",
     largeASes: d3.schemeTableau10.slice(0, 9),
     otherAS: "#495057",
+    connection: { connected: "#4dabf7", never: "#a5d8ff", terrible: "#ff8c42", unknown: "#495057" },
     multipleSlots: d3.quantize(d3.piecewise(d3.interpolateRgb, ["#ffc107", "#ff4d9d", "#b197fc"]), 7),
   },
 };
@@ -650,6 +654,7 @@ function formatTooltip(addrinfo, state) {
       ${"last_success" in addrinfo ? row("last success", addrinfo.last_success > 0
         ? new Date(addrinfo.last_success * 1000).toLocaleString() : "never") : ""}
       ${"attempts" in addrinfo ? row("failed attempts", escapeHTML(addrinfo.attempts)) : ""}
+      ${"terrible" in addrinfo ? row("terrible", addrinfo.terrible ? "yes" : "no") : ""}
       ${row("network", escapeHTML(addrinfo.network))}
       ${row("bucket", addrinfo.bucket)}
       ${row("position", addrinfo.position)}
@@ -689,9 +694,23 @@ function address_color(addrInfo, state, colors) {
       return new_slots_color(addrInfo, colors);
     case "as":
       return state.asColors.get(addrInfo.mapped_as) || colors.otherAS;
+    case "connection":
+      return connection_color(addrInfo, colors);
     default:
       return "#b10c00";
   }
+}
+
+// The color of an address of a peers.dat file by whether it's terrible, and
+// otherwise whether the node connected to it before.
+function connection_color(addrInfo, colors) {
+  if (!("last_success" in addrInfo)) {
+    return colors.connection.unknown;
+  }
+  if (addrInfo.terrible) {
+    return colors.connection.terrible;
+  }
+  return addrInfo.last_success > 0 ? colors.connection.connected : colors.connection.never;
 }
 
 // The color of an address by the number of new table slots it's in. Tried
@@ -766,6 +785,19 @@ function drawColorLegend(state) {
       break;
     case "as":
       drawASColorLegend(state, colors);
+      break;
+    case "connection":
+      if (state.stats !== null && !state.peersDat) {
+        colorLegend.append("span")
+          .attr("class", "legend-note")
+          .text("Only for peers.dat files: getrawaddrman has no connection data.");
+        break;
+      }
+      colorLegend.html(
+        legendItem(colors.connection.connected, "connected before", "not terrible, and the node connected to it before") +
+        legendItem(colors.connection.never, "never connected", "not terrible, and the node never connected to it") +
+        legendItem(colors.connection.terrible, "terrible", "terrible like Bitcoin Core's IsTerrible()")
+      );
       break;
     case "all-service-bits":
       colorLegend.html(
