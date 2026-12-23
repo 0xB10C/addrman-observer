@@ -19,3 +19,23 @@ docker run -p 24822:24822 -v $PWD/config.toml:/app/config.toml:ro b10c/addrman-o
 ```
 
 If you use `rpc_cookie_file`, mount the cookie file into the container too.
+
+## AS lookups
+
+The frontend can look up the AS (autonomous system) number, name and
+country of the addresses with a WebAssembly module built from
+[`asmap-wasm`](asmap-wasm) and the latest asmap of
+[bitcoin-core/asmap-data](https://github.com/bitcoin-core/asmap-data). Both
+are loaded from `www/asmap/`. They aren't committed: the Pages workflow and
+the Docker image build the module and download the asmap. To build them for
+a local checkout, run the following with
+[rustup](https://rustup.rs) or in `nix-shell` in `asmap-wasm/`:
+
+```
+rustup target add wasm32-unknown-unknown         # not needed in nix-shell
+./asmap-wasm/install-wasm-bindgen.sh ~/.local/bin # not needed in nix-shell
+./asmap-wasm/build.sh
+curl -sSfL -o www/asmap/latest_asmap.dat https://raw.githubusercontent.com/bitcoin-core/asmap-data/main/latest_asmap.dat
+```
+
+Without them, the frontend works as before, but can't look up AS names.
