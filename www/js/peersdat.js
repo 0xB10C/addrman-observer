@@ -101,3 +101,8 @@ function isTerrible(entry, now) {
 function peersDatNetwork(peersDat) {
   return peersDat.network || `unknown network (magic ${peersDat.magic}, a custom signet?)`;
 }
+
+// for the tests with node
+if (typeof module !== "undefined") {
+  module.exports = { looksLikeJSON, isTerrible };
+}
