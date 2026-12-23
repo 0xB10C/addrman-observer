@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>addrman-observer</title>
-  <meta name="description" content="Visualize the new and tried tables of a Bitcoin Core address manager (addrman) from getrawaddrman RPC dumps.">
+  <meta name="description" content="Visualize the new and tried tables of a Bitcoin Core address manager (addrman) from getrawaddrman RPC dumps and peers.dat files.">
   <link rel="icon" type="image/svg+xml" href="img/logo.svg">
   <meta name="color-scheme" content="light dark">
   <script>
@@ -62,24 +62,27 @@
           <span id="loaded-name" class="loaded-name"></span>
         </summary>
         <div class="load-controls">
-          <input id="selectFiles" class="visually-hidden" type="file" accept="application/json,.json">
+          <input id="selectFiles" class="visually-hidden" type="file" accept="application/json,.json,.dat,.zst">
           <label class="btn btn-sm btn-primary" for="selectFiles">Choose file</label>
           <form id="url-form" class="input-group input-group-sm load-url">
             <input type="text" inputmode="url" class="form-control" id="url" placeholder="https://…/getrawaddrman.json"
-              aria-label="URL of a getrawaddrman JSON dump">
+              aria-label="URL of a getrawaddrman JSON dump or a peers.dat file">
             <button class="btn btn-outline-secondary" type="submit" id="load-url">Fetch</button>
           </form>
           <button class="btn btn-sm btn-outline-secondary" type="button" id="load-sample"
             title="Load a mainnet sample addrman with IPv4 and IPv6 addresses">Load sample (14 MB)</button>
           <button class="btn btn-sm btn-outline-secondary" type="button" id="download" disabled>Download JSON</button>
         </div>
-        <p class="load-hint">You can also drop a JSON file anywhere on the page.</p>
+        <p class="load-hint">Load a getrawaddrman JSON dump or a peers.dat file (also zstd-compressed). You can also drop
+          a file anywhere on the page. peers.dat files are read in your browser: nothing is uploaded.</p>
       </details>
       <!-- outside of the details, so that they are visible when it's closed -->
       <div id="loading" class="load-status d-none">
         <div class="spinner-border spinner-border-sm" aria-hidden="true"></div>
         <span role="status">Loading addrman data…</span>
       </div>
+      <!-- entries of a peers.dat file that aren't shown, see js/main.js -->
+      <div id="load-note" class="alert alert-warning load-error d-none" role="status"></div>
       <div id="load-error" class="alert alert-danger load-error d-none" role="alert"></div>
     </section>
 
@@ -136,7 +139,7 @@
         <div id="empty-state" class="empty-state">
           <div class="empty-state-message">
             <p class="empty-state-title">No addrman loaded</p>
-            <p class="mb-0">Choose a getrawaddrman JSON file, fetch a URL, or drop a file anywhere on the page.</p>
+            <p class="mb-0">Choose a getrawaddrman JSON or peers.dat file, fetch a URL, or drop a file anywhere on the page.</p>
           </div>
         </div>
       </div>
@@ -151,7 +154,7 @@
   </main>
 
   <div id="drop-overlay" class="drop-overlay" aria-hidden="true">
-    <div class="drop-overlay-message">Drop the getrawaddrman JSON file to load it</div>
+    <div class="drop-overlay-message">Drop the getrawaddrman JSON or peers.dat file to load it</div>
   </div>
 
   <div id="tooltip"></div>
@@ -160,6 +163,7 @@
   <script src="js/draw.js"></script>
   <script src="js/netgroup.js"></script>
   <script src="js/aslookup.js"></script>
+  <script src="js/peersdat.js"></script>
   <script src="js/main.js"></script>
 </body>
 

@@ -221,6 +221,8 @@ function setup_addrman_view(
     // where the AS numbers (mapped_as) come from: "node", "latest-asmap" or
     // null if there are none
     asSource: null,
+    // the details of the loaded peers.dat file, or null, see js/peersdat.js
+    peersDat: null,
   };
   state.tree = new_addrman_tree(state);
 
@@ -379,6 +381,7 @@ function reset_addrman_data(state) {
   state.searchMatches = [];
   state.asSource = null;
   state.asColors = new Map();
+  state.peersDat = null;
 }
 
 function draw_background(is_zoom, state, highlight) {
@@ -654,7 +657,7 @@ function formatTooltip(addrinfo, state) {
       ${row(`mapped source AS${latest}`, ("source_mapped_as" in addrinfo) ? escapeHTML(formatAS(addrinfo.source_mapped_as)) : "-")}
     </table>
     <p class="tooltip-note">*age is relative to the newest address${latest
-      ? "<br>†looked up in the latest asmap, as the node doesn't use one" : ""}</p>`;
+      ? `<br>†looked up in the latest asmap. ${withoutNodeAsmap()}.` : ""}</p>`;
 }
 
 function services_names(services) {
@@ -784,7 +787,7 @@ function drawASColorLegend(state, colors) {
   if (state.asSource === null) {
     colorLegend.append("span")
       .attr("class", "legend-note")
-      .text("The node doesn't use an asmap, so there are no AS numbers."
+      .text(`${withoutNodeAsmap()}, so there are no AS numbers.`
         + asLookupHint(" Click \"Look up ASes\" to look them up in the latest asmap."));
     return;
   }

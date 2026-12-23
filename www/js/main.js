@@ -74,6 +74,8 @@ applyColorTheme();
 
 function processGetRawAddrman(addrman) {
   reset_addrman_data(state);
+  // the details of a peers.dat file, see js/peersdat.js
+  state.peersDat = addrman.peers_dat || null;
 
   let stats = {
     minNTime: +Infinity,
@@ -106,7 +108,7 @@ function processGetRawAddrman(addrman) {
   let slotCounts = countAddressSlots(state.tables);
   state.stats = stats;
   state.ageColorScale = d3.scaleSequential([stats.minNTime, stats.maxNTime], d3.interpolateRdYlGn);
-  statsTable.html(formatStats(state.stats))
+  statsTable.html(formatStats(state.stats, state.peersDat))
   let entryStats = calcEntryStats(state.tables);
   drawEntryStats(statsTable, entryStats)
   drawAgeStats(statsTable, calcAgeStats(state.tables, state.stats.maxNTime))
@@ -140,12 +142,23 @@ function lookupLatestASes(state) {
   return true;
 }
 
-// The JSON text of the currently loaded getrawaddrman RPC response. This is
-// kept as text as JSON.parse() can't represent all uint64 service flags
-// exactly and processGetRawAddrman() adds fields to the entries.
+// The JSON text of the currently loaded getrawaddrman RPC response, or of
+// the addrman of the loaded peers.dat file. This is kept as text as
+// JSON.parse() can't represent all uint64 service flags exactly and
+// processGetRawAddrman() adds fields to the entries.
 let loadedGetRawAddrmanJSON = null;
+// The file name for "Download JSON".
+let downloadName = "getrawaddrman.json";
+// The loaded peers.dat file, { bytes, name }, to read it again with the
+// latest asmap when the AS lookup is loaded, or null.
+let loadedPeersDat = null;
 
 const loadDetails = document.getElementById("load-details");
+
+// The last part of a file name or URL.
+function baseName(name) {
+  return name.split(/[/?#]/).filter(Boolean).pop() || name;
+}
 
 // Loads the JSON text of a getrawaddrman RPC response. The name, e.g. the
 // file name or URL, is shown next to the title of the load section, which is
@@ -153,12 +166,72 @@ const loadDetails = document.getElementById("load-details");
 function loadGetRawAddrmanJSON(json, name) {
   processGetRawAddrman(JSON.parse(json));
   loadedGetRawAddrmanJSON = json;
+  loadedPeersDat = null;
+  downloadName = "getrawaddrman.json";
+  drawPeersDatNote(null);
   document.getElementById("download").disabled = false;
   document.getElementById("empty-state").classList.add("d-none");
   let loadedName = document.getElementById("loaded-name");
-  loadedName.textContent = name.split(/[/?#]/).filter(Boolean).pop() || name;
+  loadedName.textContent = baseName(name);
   loadedName.title = name;
   loadDetails.open = false;
+}
+
+// Loads a peers.dat file, which can be zstd-compressed. If the node used an
+// asmap and the latest asmap of the AS lookup is loaded, it's passed along:
+// if it's the node's asmap, all entries are placed. "Download JSON" offers
+// the addrman of the file as JSON like getrawaddrman's, with the last
+// success and attempts of the entries, but without the key of the addrman.
+async function loadPeersDat(bytes, name) {
+  let json = await readPeersDat(bytes, asLookup.asmapBytes);
+  loadGetRawAddrmanJSON(json, name);
+  loadedPeersDat = { bytes: bytes, name: name };
+  // e.g. peers-20261223T000000Z-hal.json for peers-20261223T000000Z-hal.dat.zst
+  downloadName = baseName(name).replace(/(\.dat)?(\.zst)?$/i, "") + ".json";
+  drawPeersDatNote(state.peersDat);
+}
+
+// Loads the bytes of a file or download: a getrawaddrman JSON dump or a
+// peers.dat file, told apart by their content.
+async function loadAddrmanBytes(bytes, name) {
+  if (looksLikeJSON(bytes)) {
+    loadGetRawAddrmanJSON(new TextDecoder().decode(bytes), name);
+  } else {
+    await loadPeersDat(bytes, name);
+  }
+}
+
+// Shows a note on the entries of a peers.dat file that aren't in the tables
+// as their bucket depends on the node's asmap, which isn't loaded. Hidden
+// for other files.
+function drawPeersDatNote(peersDat) {
+  const note = document.getElementById("load-note");
+  let unplaced = peersDat ? peersDat.unplaced_new + peersDat.unplaced_tried : 0;
+  note.classList.toggle("d-none", unplaced == 0);
+  if (unplaced == 0) {
+    return;
+  }
+  let version = peersDat.asmap_version.slice(0, 8);
+  let why = `the node bucketed them with an asmap (${version}…), and the bucket of IPv4 and IPv6 addresses depends on their AS.`;
+  if (peersDat.asmap == "different") {
+    why += " The latest asmap of the AS lookup isn't the node's asmap.";
+  } else {
+    why += asLookupHint(" Click \"Look up ASes\" to load the latest asmap: if the node used it, they are placed.");
+  }
+  note.textContent = `${unplaced} ${unplaced == 1 ? "entry isn't" : "entries aren't"} shown: ${why}`;
+}
+
+// Reads the loaded peers.dat file again with the latest asmap of the AS
+// lookup, if the node used an asmap and it wasn't loaded before. Returns
+// whether it's read again.
+function reloadPeersDatWithAsmap() {
+  if (!loadedPeersDat || !state.peersDat || state.peersDat.asmap != "missing" || !asLookup.asmapBytes) {
+    return false;
+  }
+  let { bytes, name } = loadedPeersDat;
+  setLoading(true);
+  loadPeersDat(bytes, name).catch(showLoadError).finally(() => setLoading(false));
+  return true;
 }
 
 function setLoading(loading) {
@@ -169,9 +242,9 @@ function setLoading(loading) {
 }
 
 function showLoadError(err) {
-  console.error("could not load getrawaddrman:", err);
+  console.error("could not load the addrman data:", err);
   const loadError = document.getElementById("load-error");
-  loadError.textContent = `Could not load addrman data: ${err}`;
+  loadError.textContent = `Could not load addrman data: ${err.message || err}`;
   loadError.classList.remove("d-none");
   // show the load controls to try again
   loadDetails.open = true;
@@ -180,18 +253,16 @@ function showLoadError(err) {
 searchInput.on("input", () => search(state));
 
 function loadFromURL(url) {
-  console.log("loading getrawaddrman from ", url);
+  console.log("loading addrman data from", url);
   setLoading(true);
   fetch(url)
     .then((res) => {
       if (!res.ok) {
         throw new Error(`HTTP ${res.status} ${res.statusText}`);
       }
-      return res.text();
+      return res.arrayBuffer();
     })
-    .then((json) => {
-      loadGetRawAddrmanJSON(json, url);
-    })
+    .then((buffer) => loadAddrmanBytes(new Uint8Array(buffer), url))
     .catch(showLoadError)
     .finally(() => setLoading(false));
 }
@@ -204,7 +275,7 @@ document.getElementById("download").onclick = function () {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = "getrawaddrman.json";
+  a.download = downloadName;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url));
 };
@@ -226,23 +297,12 @@ document.getElementById("url-form").addEventListener("submit", function (e) {
 });
 
 function loadFromFile(file) {
-  console.log("loading getrawaddrman from file", file.name);
-  let fr = new FileReader();
-  fr.onload = function (e) {
-    try {
-      loadGetRawAddrmanJSON(e.target.result, file.name);
-    } catch (err) {
-      showLoadError(err);
-    } finally {
-      setLoading(false);
-    }
-  };
-  fr.onerror = function () {
-    showLoadError(fr.error);
-    setLoading(false);
-  };
+  console.log("loading addrman data from file", file.name);
   setLoading(true);
-  fr.readAsText(file);
+  file.arrayBuffer()
+    .then((buffer) => loadAddrmanBytes(new Uint8Array(buffer), file.name))
+    .catch(showLoadError)
+    .finally(() => setLoading(false));
 }
 
 document.getElementById('selectFiles').addEventListener('change', function(e) {
@@ -253,7 +313,7 @@ document.getElementById('selectFiles').addEventListener('change', function(e) {
   e.target.value = "";
 });
 
-// Load a JSON file dropped anywhere on the page. While a file is dragged over
+// Load a getrawaddrman JSON or peers.dat file dropped anywhere on the page. While a file is dragged over
 // the page, an overlay is shown. The overlay ignores pointer events, so the
 // drag events are counted on the elements below it.
 const dropOverlay = document.getElementById("drop-overlay");
@@ -315,7 +375,7 @@ window.onload = (event) => {
 
 };
 
-function formatStats(stats) {
+function formatStats(stats, peersDat) {
   let formatTime = (time) =>
     `${new Date(time * 1000).toLocaleString()}<span class="stats-timestamp">${time}</span>`;
   return `
@@ -324,7 +384,37 @@ function formatStats(stats) {
     <dd>${formatTime(stats.minNTime)}</dd>
     <dt>Newest address</dt>
     <dd>${formatTime(stats.maxNTime)}</dd>
+    ${peersDat ? formatPeersDatDetails(peersDat) : ""}
   </dl>`;
+}
+
+// The network, format and asmap of a peers.dat file, and the entries that
+// aren't in the tables, as rows of the stats-times list.
+function formatPeersDatDetails(peersDat) {
+  let asmap = {
+    none: "none",
+    matched: "the latest asmap",
+    missing: "an asmap that isn't loaded",
+    different: "another asmap than the latest",
+  }[peersDat.asmap];
+  if (peersDat.asmap_version) {
+    asmap += `<span class="stats-timestamp" title="SHA256 hash of the asmap file">${escapeHTML(peersDat.asmap_version.slice(0, 16))}…</span>`;
+  }
+  let rows = `
+    <dt>Network</dt>
+    <dd>${escapeHTML(peersDatNetwork(peersDat))}</dd>
+    <dt>peers.dat</dt>
+    <dd>format ${peersDat.format}, ${peersDat.new_entries} new and ${peersDat.tried_entries} tried entries</dd>
+    <dt>Node's asmap</dt>
+    <dd>${asmap}</dd>`;
+  let missing = [
+    [peersDat.unplaced_new + peersDat.unplaced_tried, "not placed, as they depend on the node's asmap"],
+    [peersDat.lost_new + peersDat.lost_tried, "dropped when Bitcoin Core loads the file (invalid or in a taken slot)"],
+  ].filter(([count]) => count > 0);
+  for (const [count, why] of missing) {
+    rows += `<dt>Not shown</dt><dd>${count} entries ${why}</dd>`;
+  }
+  return rows;
 }
 
 // The key of an address in a table. Like Bitcoin Core's addrman, which keys
@@ -788,16 +878,30 @@ function formatMB(bytes) {
   return (bytes / 1e6).toFixed(1) + " MB";
 }
 
+// Why the loaded addrman has no AS numbers of the node's asmap (mapped_as):
+// the node doesn't use an asmap, or, for a peers.dat file, which doesn't
+// have them, the node's asmap isn't loaded.
+function withoutNodeAsmap() {
+  switch (state.peersDat && state.peersDat.asmap) {
+    case "missing":
+      return "The node's asmap isn't loaded";
+    case "different":
+      return "The node used another asmap than the latest one";
+    default:
+      return "The node doesn't use an asmap";
+  }
+}
+
 // A note on where the AS numbers of the loaded addrman come from.
 function asSourceNote(lookup) {
   switch (state.asSource) {
     case "node":
       return "The AS numbers are the ones of the node's asmap (mapped_as).";
     case "latest-asmap":
-      return "The node doesn't use an asmap: the AS numbers are looked up in the latest asmap.";
+      return `${withoutNodeAsmap()}: the AS numbers are looked up in the latest asmap.`;
     default:
       if (state.stats && lookup.asmapError) {
-        return `The node doesn't use an asmap, and the latest asmap couldn't be loaded: ${lookup.asmapError.message || lookup.asmapError}`;
+        return `${withoutNodeAsmap()}, and the latest asmap couldn't be loaded: ${lookup.asmapError.message || lookup.asmapError}`;
       }
       return "";
   }
@@ -829,6 +933,10 @@ function drawASLookupStatus(lookup) {
 }
 
 asLookup.listeners.push((lookup) => {
+  if (lookup.status == "ready" && reloadPeersDatWithAsmap()) {
+    drawASLookupStatus(lookup);
+    return;
+  }
   if ((lookup.status == "ready" || lookup.status == "unavailable") && state.stats) {
     lookupLatestASes(state);
     // with the AS names, and the looked up AS numbers
@@ -903,7 +1011,7 @@ function drawASStats(container, stats) {
   container.selectAll("*").remove();
   let source = {
     "node": "The AS numbers of the node's asmap (mapped_as).",
-    "latest-asmap": "The node doesn't use an asmap: the AS numbers are looked up in the latest asmap.",
+    "latest-asmap": `${withoutNodeAsmap()}: the AS numbers are looked up in the latest asmap.`,
   }[state.asSource];
   let names = asLookup.module ? "" : asLookupHint(" Click \"Look up ASes\" to see the names of the ASes.");
   for (const [caption, header, counts, what] of [
@@ -913,7 +1021,7 @@ function drawASStats(container, stats) {
     if (!source) {
       addStatsGroup(container, caption, {
         figure: "-",
-        note: "The node doesn't use an asmap, so there are no AS numbers."
+        note: `${withoutNodeAsmap()}, so there are no AS numbers.`
           + asLookupHint(" Click \"Look up ASes\" to look them up in the latest asmap."),
       });
       continue;
