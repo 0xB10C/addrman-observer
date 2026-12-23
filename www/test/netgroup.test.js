@@ -1,7 +1,7 @@
 // Run with `node --test` in the www directory.
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { getGroup, formatGroup, parseAddress } = require("../js/netgroup.js");
+const { getGroup, formatGroup, parseAddress, getMappedASAddress } = require("../js/netgroup.js");
 
 const NET_UNROUTABLE = 0;
 const NET_IPV4 = 1;
@@ -130,4 +130,31 @@ test("group names", () => {
   // the names of the groups of addresses match their addresses
   assert.ok("pg6mmjiyjmcrsslvykfwnntlaru7p5svn6y2ymmju6nubxndf4pscryd.onion".match(/^[op]/));
   assert.ok("ukeu3k5oycgaauneqgtnvselmt4yemvoilkln7jpvamvfx7dnkdq.b32.i2p".match(/^[uv]/));
+});
+
+// The addresses that NetGroupManager::GetMappedAS() looks up in the asmap.
+test("GetMappedAS() lookup addresses", () => {
+  const ipv4 = (a, b, c, d) => [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xff, 0xff, a, b, c, d];
+  assert.deepEqual(getMappedASAddress("1.2.3.4", "ipv4"), ipv4(1, 2, 3, 4));
+  assert.deepEqual(getMappedASAddress("::ffff:1.2.3.4", "ipv4"), ipv4(1, 2, 3, 4));
+  // the linked IPv4 address of IPv6 addresses
+  assert.deepEqual(getMappedASAddress("::ffff:0:102:304", "ipv4"), ipv4(1, 2, 3, 4)); // RFC6145
+  assert.deepEqual(getMappedASAddress("64:ff9b::102:304", "ipv4"), ipv4(1, 2, 3, 4)); // RFC6052
+  assert.deepEqual(getMappedASAddress("2002:102:304:9999:9999:9999:9999:9999", "ipv4"), ipv4(1, 2, 3, 4)); // RFC3964
+  assert.deepEqual(getMappedASAddress("2001:0:9999:9999:9999:9999:fefd:fcfb", "ipv4"), ipv4(1, 2, 3, 4)); // RFC4380
+  // other IPv6 addresses as they are
+  assert.deepEqual(getMappedASAddress("2001:2001:9999:9999:9999:9999:9999:9999", "ipv6"),
+    hex("20012001999999999999999999999999"));
+  assert.deepEqual(getMappedASAddress("2a01:4f8::1", "ipv6"), hex("2a0104f8000000000000000000000001"));
+  // no AS
+  for (const [address, network] of [
+    ["10.0.0.1", "not_publicly_routable"], ["127.0.0.1", "not_publicly_routable"],
+    ["2001:db8::1", "not_publicly_routable"], ["fe80::1", "not_publicly_routable"],
+    ["pg6mmjiyjmcrsslvykfwnntlaru7p5svn6y2ymmju6nubxndf4pscryd.onion", "onion"],
+    ["ukeu3k5oycgaauneqgtnvselmt4yemvoilkln7jpvamvfx7dnkdq.b32.i2p", "i2p"],
+    ["fc00:1:2:3:4:5:6:7", "cjdns"], ["ckjjiahliyd4jlah.internal", "internal"],
+    ["257.0.0.1", "ipv4"], ["", "ipv4"],
+  ]) {
+    assert.equal(getMappedASAddress(address, network), null, address);
+  }
 });
