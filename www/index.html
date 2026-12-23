@@ -125,18 +125,27 @@
       </div>
     </section>
 
-    <section class="panel canvas-panel" aria-label="Address tables">
+    <section class="panel canvas-panel" aria-label="Addrman views">
       <div class="canvas-toolbar">
-        <span class="canvas-hint">Scroll to zoom, drag to pan</span>
-        <button class="btn btn-sm btn-outline-secondary" type="button" id="reset-zoom" disabled>Reset zoom</button>
+        <!-- a tab per view, see showView() in js/main.js -->
+        <div class="view-tabs" role="tablist" aria-label="View">
+          <button class="view-tab active" type="button" role="tab" id="view-tab-tables" data-view="tables"
+            aria-controls="view-tables" aria-selected="true">Tables</button>
+        </div>
+        <div class="view-tools" data-view="tables">
+          <span class="canvas-hint">Scroll to zoom, drag to pan</span>
+          <button class="btn btn-sm btn-outline-secondary" type="button" id="reset-zoom" disabled>Reset zoom</button>
+        </div>
       </div>
-      <div id="canvas_wrapper">
-        <canvas id="canvas_highlight"></canvas>
-        <canvas id="canvas"></canvas>
-        <div id="empty-state" class="empty-state">
-          <div class="empty-state-message">
-            <p class="empty-state-title">No addrman loaded</p>
-            <p class="mb-0">Choose a getrawaddrman JSON file, fetch a URL, or drop a file anywhere on the page.</p>
+      <div class="view" id="view-tables" data-view="tables" role="tabpanel" aria-labelledby="view-tab-tables">
+        <div id="canvas_wrapper">
+          <canvas id="canvas_highlight"></canvas>
+          <canvas id="canvas"></canvas>
+          <div id="empty-state" class="empty-state">
+            <div class="empty-state-message">
+              <p class="empty-state-title">No addrman loaded</p>
+              <p class="mb-0">Choose a getrawaddrman JSON file, fetch a URL, or drop a file anywhere on the page.</p>
+            </div>
           </div>
         </div>
       </div>

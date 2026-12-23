@@ -72,6 +72,45 @@ themeToggle.onclick = () => {
 darkColorScheme.addEventListener("change", applyColorTheme);
 applyColorTheme();
 
+// The views of the addrman, chosen with the tabs above them: the tables are
+// shown by default. The elements of the canvas panel with a data-view
+// attribute, e.g. a view and its toolbar controls, are only shown with that
+// view. A view that's drawn when it's shown can add a listener.
+const viewTabs = Array.from(document.querySelectorAll(".view-tab"));
+const viewListeners = [];
+let currentView = "tables";
+
+function showView(name) {
+  currentView = name;
+  for (const tab of viewTabs) {
+    let active = tab.dataset.view == name;
+    tab.classList.toggle("active", active);
+    tab.setAttribute("aria-selected", active);
+    tab.tabIndex = active ? 0 : -1;
+  }
+  for (const element of document.querySelectorAll(".canvas-panel [data-view]:not(.view-tab)")) {
+    element.hidden = element.dataset.view != name;
+  }
+  hide_tooltip();
+  for (const listener of viewListeners) {
+    listener(name);
+  }
+}
+
+for (const tab of viewTabs) {
+  tab.addEventListener("click", () => showView(tab.dataset.view));
+  // the arrow keys move between the tabs
+  tab.addEventListener("keydown", (e) => {
+    let step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+    if (step) {
+      let next = viewTabs[(viewTabs.indexOf(tab) + step + viewTabs.length) % viewTabs.length];
+      showView(next.dataset.view);
+      next.focus();
+      e.preventDefault();
+    }
+  });
+}
+
 function processGetRawAddrman(addrman) {
   reset_addrman_data(state);
 
