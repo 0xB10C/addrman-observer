@@ -64,6 +64,38 @@ async function readPeersDat(bytes, asmapBytes) {
   return json;
 }
 
+// Bitcoin Core's AddrInfo::IsTerrible() of an entry of a peers.dat file at
+// the time now (in seconds), as if the node had just loaded the file: then
+// the last try (m_last_try), which isn't stored, is 0.
+const ADDRMAN_RETRIES = 3;
+const ADDRMAN_MAX_FAILURES = 10;
+const ADDRMAN_MIN_FAIL_SECONDS = 7 * 24 * 60 * 60;
+const ADDRMAN_HORIZON_SECONDS = 30 * 24 * 60 * 60;
+
+function isTerrible(entry, now) {
+  if (now <= 60) {
+    // never remove things tried in the last minute
+    return false;
+  }
+  if (entry.time > now + 10 * 60) {
+    // came in a flying DeLorean
+    return true;
+  }
+  if (now - entry.time > ADDRMAN_HORIZON_SECONDS) {
+    // not seen in recent history
+    return true;
+  }
+  if (entry.last_success == 0 && entry.attempts >= ADDRMAN_RETRIES) {
+    // tried N times and never a success
+    return true;
+  }
+  if (now - entry.last_success > ADDRMAN_MIN_FAIL_SECONDS && entry.attempts >= ADDRMAN_MAX_FAILURES) {
+    // N successive failures in the last week
+    return true;
+  }
+  return false;
+}
+
 // The network of a peers.dat file, e.g. "mainnet". A custom signet has an
 // unknown network magic.
 function peersDatNetwork(peersDat) {

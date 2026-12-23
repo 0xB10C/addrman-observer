@@ -107,11 +107,17 @@ function processGetRawAddrman(addrman) {
   lookupLatestASes(state);
   let slotCounts = countAddressSlots(state.tables);
   state.stats = stats;
+  if (state.peersDat) {
+    markTerrible(state.tables, stats.maxNTime);
+  }
   state.ageColorScale = d3.scaleSequential([stats.minNTime, stats.maxNTime], d3.interpolateRdYlGn);
   statsTable.html(formatStats(state.stats, state.peersDat))
   let entryStats = calcEntryStats(state.tables);
   drawEntryStats(statsTable, entryStats)
   drawAgeStats(statsTable, calcAgeStats(state.tables, state.stats.maxNTime))
+  if (state.peersDat) {
+    drawConnectionStats(statsTable, calcConnectionStats(state.tables));
+  }
   drawServiceStats(statsTable, entryStats)
   drawSlotStats(statsTable, calcSlotStats(slotCounts.new))
   drawPortStats(statsTable, calcPortStats(state.tables))
@@ -678,6 +684,64 @@ function drawAgeStats(container, stats) {
       .attr("transform", `translate(${HISTOGRAM_MARGIN.left},0)`)
       .call(d3.axisLeft(y).ticks(2, "~%").tickSizeOuter(0));
   }
+}
+
+// Sets whether the entries of a peers.dat file are terrible, see
+// isTerrible(), at the time of the newest address, which is about when the
+// file was written.
+function markTerrible(tables, newestTime) {
+  for (const tableInfo of Object.values(tables)) {
+    for (const entry of tableInfo.table) {
+      if (entry !== undefined) {
+        entry.terrible = isTerrible(entry, newestTime);
+      }
+    }
+  }
+}
+
+// Counts the addresses of a peers.dat file per table by their last success
+// and failed attempts, and the terrible ones. An address in several new
+// table slots is counted once.
+function calcConnectionStats(tables) {
+  let rows = [
+    ["connected before", (e) => e.last_success > 0],
+    ["never connected", (e) => e.last_success == 0],
+    ["failed attempts since", (e) => e.attempts > 0],
+    ["terrible", (e) => e.terrible],
+  ].map(([name, test]) => ({ name: name, test: test, new: 0, tried: 0 }));
+  let addresses = {};
+  for (const [tableName, tableInfo] of Object.entries(tables)) {
+    let seen = new Set();
+    for (const entry of tableInfo.table) {
+      if (entry === undefined || seen.has(addressKey(entry))) {
+        continue;
+      }
+      seen.add(addressKey(entry));
+      for (const row of rows) {
+        row[tableName] += row.test(entry);
+      }
+    }
+    addresses[tableName] = seen.size;
+  }
+  return { rows: rows, addresses: addresses };
+}
+
+function drawConnectionStats(container, stats) {
+  let cell = (row, tableName) => `${row[tableName]} (${formatPercent(row[tableName], stats.addresses[tableName])})`;
+  let terrible = stats.rows.find((row) => row.name == "terrible");
+  addStatsTable(
+    container,
+    "Connections (peers.dat)",
+    ["addresses", "new", "tried"],
+    stats.rows.map((row) => [row.name, cell(row, "new"), cell(row, "tried")]),
+    {
+      note: "When the node last connected to the addresses, and the failed attempts since. Terrible "
+        + "like Bitcoin Core's IsTerrible() at the time of the newest address, as if the node had just "
+        + "loaded the file: e.g. not seen for 30 days, or failed too often. Terrible addresses are "
+        + "replaced first and not shared with peers. An address in several new table slots is counted once.",
+      figure: `${formatPercent(terrible.new + terrible.tried, stats.addresses.new + stats.addresses.tried)} terrible`,
+    },
+  );
 }
 
 // Bitcoin Core's ADDRMAN_NEW_BUCKETS_PER_ADDRESS: an address can be in up to
