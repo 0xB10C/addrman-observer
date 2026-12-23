@@ -1,3 +1,5 @@
 proxy/target/
 asmap-wasm/target/
 www/asmap/
+peersdat-wasm/target/
+www/peersdat/
