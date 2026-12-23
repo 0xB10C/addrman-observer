@@ -145,6 +145,55 @@ body {
   color: var(--ao-muted);
 }
 
+/* the tabs to switch between the views, see showView() in js/main.js */
+.canvas-toolbar {
+  flex-wrap: wrap;
+}
+
+.view-tabs {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  background: var(--ao-page-bg);
+  border: 1px solid var(--ao-panel-border);
+  border-radius: var(--bs-border-radius);
+}
+
+.view-tab {
+  padding: .125rem .75rem;
+  font-size: .8125rem;
+  line-height: 1.5;
+  color: var(--ao-muted);
+  background: transparent;
+  border: 0;
+  border-radius: calc(var(--bs-border-radius) - 2px);
+}
+
+.view-tab:hover {
+  color: var(--bs-body-color);
+}
+
+.view-tab.active {
+  font-weight: 500;
+  color: var(--bs-body-color);
+  background: var(--ao-panel-bg);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .12), inset 0 0 0 1px var(--ao-panel-border);
+}
+
+.view-tab:focus-visible {
+  outline: 2px solid var(--bs-primary);
+  outline-offset: 1px;
+}
+
+.view-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: .5rem;
+  margin-left: auto;
+}
+
 /* On medium screens, the load and display sections sit side by side above
    the tables. */
 @media (min-width: 768px) and (max-width: 991.98px) {
@@ -313,9 +362,20 @@ body {
   color: var(--bs-danger-text-emphasis);
 }
 
-#canvas_wrapper {
+#canvas_wrapper,
+#map_wrapper {
   position: relative;
   overflow: hidden;
+}
+
+.map-note {
+  margin: .5rem .25rem 0;
+  font-size: .8125rem;
+  color: var(--ao-muted);
+}
+
+.map-note:empty {
+  display: none;
 }
 
 .legend {
