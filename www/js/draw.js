@@ -53,6 +53,9 @@ const CANVAS_THEMES = {
     searchMatch: "red",
     // addresses in one new table slot, or in the tried table
     oneSlot: "#ced4da",
+    // addresses in the largest ASes, and in the other ASes or without AS
+    largeASes: d3.schemeTableau10.slice(0, 9),
+    otherAS: "#ced4da",
     // addresses in several new table slots, from 2 to 8 slots
     multipleSlots: d3.quantize(d3.piecewise(d3.interpolateRgb, ["#fd7e14", "#d63384", "#6610f2"]), 7),
   },
@@ -68,6 +71,8 @@ const CANVAS_THEMES = {
     notAllServiceBitsSet: "#dee2e6",
     searchMatch: "#ff4d4d",
     oneSlot: "#495057",
+    largeASes: d3.schemeTableau10.slice(0, 9),
+    otherAS: "#495057",
     multipleSlots: d3.quantize(d3.piecewise(d3.interpolateRgb, ["#ffc107", "#ff4d9d", "#b197fc"]), 7),
   },
 };
@@ -211,6 +216,8 @@ function setup_addrman_view(
     ageColorScale: null,
     stats: null,
     searchMatches: [],
+    // AS number -> color of the largest ASes, see drawColorLegend()
+    asColors: new Map(),
     // where the AS numbers (mapped_as) come from: "node", "latest-asmap" or
     // null if there are none
     asSource: null,
@@ -371,6 +378,7 @@ function reset_addrman_data(state) {
   state.stats = null;
   state.searchMatches = [];
   state.asSource = null;
+  state.asColors = new Map();
 }
 
 function draw_background(is_zoom, state, highlight) {
@@ -673,6 +681,8 @@ function address_color(addrInfo, state, colors) {
       return state.ageColorScale(addrInfo.time);
     case "new-slots":
       return new_slots_color(addrInfo, colors);
+    case "as":
+      return state.asColors.get(addrInfo.mapped_as) || colors.otherAS;
     default:
       return "#b10c00";
   }
@@ -748,6 +758,9 @@ function drawColorLegend(state) {
         colors.multipleSlots.map((color, i) => legendItem(color, i + 2, `in ${i + 2} new table slots`)).join("")
       );
       break;
+    case "as":
+      drawASColorLegend(state, colors);
+      break;
     case "all-service-bits":
       colorLegend.html(
         legendItem(colors.allServiceBitsSet, "all service bits set") +
@@ -758,6 +771,38 @@ function drawColorLegend(state) {
       alert("not implemented")
       colorLegend.text("not implemented")
   }
+}
+
+// Colors the ASes with the most addresses, the ones at the top of the "Top
+// ASes" statistics, and shows them in the legend with their AS number and
+// short name. The other ASes and the addresses without AS get a muted color.
+function drawASColorLegend(state, colors) {
+  state.asColors = new Map();
+  if (state.stats === null) {
+    return;
+  }
+  if (state.asSource === null) {
+    colorLegend.append("span")
+      .attr("class", "legend-note")
+      .text("The node doesn't use an asmap, so there are no AS numbers."
+        + asLookupHint(" Click \"Look up ASes\" to look them up in the latest asmap."));
+    return;
+  }
+  let top = calcASStats(state.tables).addresses.top.slice(0, colors.largeASes.length);
+  for (const [i, as] of top.entries()) {
+    state.asColors.set(as.asn, colors.largeASes[i]);
+  }
+  colorLegend.html(
+    top.map((as, i) => {
+      let info = asInfo(as.asn);
+      return legendItem(
+        colors.largeASes[i],
+        info ? `AS${as.asn} ${info.handle}` : `AS${as.asn}`,
+        `${formatAS(as.asn)}: ${as.new + as.tried} addresses`,
+      );
+    }).join("")
+    + legendItem(colors.otherAS, "other or no AS")
+  );
 }
 
 Number.prototype.toDDHHMMSS = function () {

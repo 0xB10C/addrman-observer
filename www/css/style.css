@@ -343,6 +343,10 @@ body {
   box-shadow: inset 0 0 0 1px var(--ao-swatch-outline);
 }
 
+.legend-note {
+  color: var(--ao-muted);
+}
+
 .legend-ramp {
   display: flex;
   align-items: center;
