@@ -1,11 +1,14 @@
 // Looks up the names and countries of autonomous systems (AS) with the
-// asmap-wasm WebAssembly module, see asmap-wasm/ and the README. The module
-// is 4.5 MB, mostly the embedded AS names, so it's only downloaded when the
-// user asks for it. It's not part of a plain checkout of the repository: then
-// the download fails and everything else works as before.
+// asmap-wasm WebAssembly module, see asmap-wasm/ and the README, and the AS
+// numbers of addresses in the latest asmap of bitcoin-core/asmap-data, for
+// addrman data of nodes that don't use an asmap. The module is 4.5 MB, mostly
+// the embedded AS names, and the asmap 1.6 MB, so they are only downloaded
+// when the user asks for it. They aren't part of a plain checkout of the
+// repository: then the download fails and everything else works as before.
 
 const AS_LOOKUP_MODULE = "asmap/asmap_wasm.js";
 const AS_LOOKUP_WASM = "asmap/asmap_wasm_bg.wasm";
+const AS_LOOKUP_ASMAP = "asmap/latest_asmap.dat";
 
 const asLookup = {
   // "idle", "loading", "ready", "unavailable" (the files aren't there) or
@@ -15,6 +18,9 @@ const asLookup = {
   // the bytes downloaded so far, while loading
   loaded: 0,
   module: null,
+  // the latest asmap, or null if it couldn't be loaded, see asmapError
+  asmap: null,
+  asmapError: null,
   // AS number -> { handle, description, country } or null if unknown
   infos: new Map(),
   // called when the status changes
@@ -73,13 +79,30 @@ async function loadASLookup() {
   setASLookupStatus("loading");
   try {
     let base = document.baseURI;
-    let wasm = await fetchWithProgress(new URL(AS_LOOKUP_WASM, base), (received) => {
-      asLookup.loaded = received;
+    let received = [0, 0];
+    let fetchFile = (path, i) => fetchWithProgress(new URL(path, base), (bytes) => {
+      received[i] = bytes;
+      asLookup.loaded = received[0] + received[1];
       setASLookupStatus("loading");
     });
+    // the AS names can be shown without the asmap, e.g. for addrman data
+    // with mapped_as, so a failure to load the asmap isn't an error
+    let [wasm, asmap] = await Promise.all([
+      fetchFile(AS_LOOKUP_WASM, 0),
+      fetchFile(AS_LOOKUP_ASMAP, 1).catch((err) => err),
+    ]);
     let module = await import(new URL(AS_LOOKUP_MODULE, base).href);
     await module.default({ module_or_path: wasm });
     asLookup.module = module;
+    try {
+      if (asmap instanceof Error) {
+        throw asmap;
+      }
+      asLookup.asmap = new module.Asmap(new Uint8Array(asmap));
+    } catch (err) {
+      console.error("could not load the latest asmap:", err);
+      asLookup.asmapError = err;
+    }
     setASLookupStatus("ready");
   } catch (err) {
     let unavailable = err.status == 404;
@@ -115,4 +138,48 @@ function formatAS(asn) {
     return `AS${asn}`;
   }
   return `AS${asn} ${info.description}${info.country ? ", " + info.country : ""}`;
+}
+
+// Looks up the AS numbers of the addresses of the entries and of their
+// sources in the latest asmap, and sets them as their mapped_as and
+// source_mapped_as, like a node using the asmap would. Unmapped addresses
+// have no AS number. This is for addrman data of nodes without asmap: the AS
+// numbers of a node with asmap are kept. Returns false if the asmap isn't
+// loaded.
+function lookupMappedASes(entries) {
+  if (!asLookup.asmap) {
+    return false;
+  }
+  // the index of an address in the addresses that are looked up, or -1 if it
+  // has no AS. Many entries share a source.
+  let indices = new Map();
+  let addresses = [];
+  let indexOf = (address, network) => {
+    let key = `${network} ${address}`;
+    let index = indices.get(key);
+    if (index === undefined) {
+      let bytes = getMappedASAddress(address, network);
+      index = bytes ? addresses.push(bytes) - 1 : -1;
+      indices.set(key, index);
+    }
+    return index;
+  };
+  let entryIndices = entries.map((e) => [indexOf(e.address, e.network), indexOf(e.source, e.source_network)]);
+
+  let bytes = new Uint8Array(addresses.length * 16);
+  for (const [i, address] of addresses.entries()) {
+    bytes.set(address, i * 16);
+  }
+  let asns = asLookup.asmap.lookup(bytes);
+
+  for (const [i, entry] of entries.entries()) {
+    let [address, source] = entryIndices[i];
+    if (address >= 0 && asns[address] != 0) {
+      entry.mapped_as = asns[address];
+    }
+    if (source >= 0 && asns[source] != 0) {
+      entry.source_mapped_as = asns[source];
+    }
+  }
+  return true;
 }

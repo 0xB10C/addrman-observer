@@ -93,12 +93,16 @@ function processGetRawAddrman(addrman) {
           delete entry[key];
         }
       }
+      if ("mapped_as" in entry || "source_mapped_as" in entry) {
+        state.asSource = "node";
+      }
       state.tables[table_name].table[entry.bucket * 64 + entry.position] = entry;
       state.tree.add(entry);
       stats.maxNTime = Math.max(stats.maxNTime, entry.time)
       stats.minNTime = Math.min(stats.minNTime, entry.time)
     }
   }
+  lookupLatestASes(state);
   let slotCounts = countAddressSlots(state.tables);
   state.stats = stats;
   state.ageColorScale = d3.scaleSequential([stats.minNTime, stats.maxNTime], d3.interpolateRdYlGn);
@@ -113,6 +117,23 @@ function processGetRawAddrman(addrman) {
   drawColorLegend(state)
   draw(false, state);
   search(state);
+  drawASLookupStatus(asLookup);
+}
+
+// If the node doesn't use an asmap, its addrman data has no AS numbers
+// (mapped_as). Then they are looked up in the latest asmap, if the user loaded
+// it. Returns whether they were looked up.
+function lookupLatestASes(state) {
+  if (state.asSource !== null) {
+    return false;
+  }
+  let start = performance.now();
+  if (!lookupMappedASes(all_entries(state))) {
+    return false;
+  }
+  console.log(`looked up the AS numbers in the latest asmap in ${(performance.now() - start).toFixed(0)} ms`);
+  state.asSource = "latest-asmap";
+  return true;
 }
 
 // The JSON text of the currently loaded getrawaddrman RPC response. This is
@@ -763,6 +784,21 @@ function formatMB(bytes) {
   return (bytes / 1e6).toFixed(1) + " MB";
 }
 
+// A note on where the AS numbers of the loaded addrman come from.
+function asSourceNote(lookup) {
+  switch (state.asSource) {
+    case "node":
+      return "The AS numbers are the ones of the node's asmap (mapped_as).";
+    case "latest-asmap":
+      return "The node doesn't use an asmap: the AS numbers are looked up in the latest asmap.";
+    default:
+      if (state.stats && lookup.asmapError) {
+        return `The node doesn't use an asmap, and the latest asmap couldn't be loaded: ${lookup.asmapError.message || lookup.asmapError}`;
+      }
+      return "";
+  }
+}
+
 function drawASLookupStatus(lookup) {
   asLookupStatus.replaceChildren();
   asLookupStatus.classList.toggle("text-danger", lookup.status == "error");
@@ -776,7 +812,7 @@ function drawASLookupStatus(lookup) {
       asLookupStatus.append(spinner, ` Loading… ${formatMB(lookup.loaded)}`);
       break;
     case "ready":
-      asLookupStatus.textContent = "Loaded. The AS names are shown in the tooltip.";
+      asLookupStatus.textContent = `Loaded. The AS names are shown in the tooltip. ${asSourceNote(lookup)}`;
       break;
     case "unavailable":
       asLookupStatus.textContent = "Not available here: the AS lookup isn't deployed with this copy of addrman-observer.";
@@ -788,5 +824,11 @@ function drawASLookupStatus(lookup) {
   }
 }
 
-asLookup.listeners.push(drawASLookupStatus);
+asLookup.listeners.push((lookup) => {
+  if (lookup.status == "ready" && state.stats && lookupLatestASes(state)) {
+    // redraw the highlight of the address under the cursor
+    draw_background(false, state);
+  }
+  drawASLookupStatus(lookup);
+});
 asLookupButton.onclick = () => loadASLookup();
